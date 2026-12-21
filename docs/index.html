@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SkillGuard — security scanner for AI skills, plugins and MCP</title>
+<title>SkillGuard by HanchLab — security scanner for AI skills, plugins and MCP</title>
 <meta name="description" content="Scans AI skills, agents, plugins and MCP configs for hidden instructions and credential-stealing code. Free, no install, Windows.">
 <link rel="icon" href="img/logo.png">
 <style>
@@ -25,7 +25,9 @@ header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);
   backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .hrow{display:flex;align-items:center;gap:10px;height:60px}
 .hrow img{height:28px;width:auto}
-.hname{font-weight:800;font-size:16px;letter-spacing:-.01em;color:var(--navy)}
+.hname{font-weight:800;font-size:16px;letter-spacing:-.01em;color:var(--navy);
+ display:inline-flex;align-items:baseline;gap:7px}
+.hby{font-weight:500;font-size:11.5px;color:var(--faint);letter-spacing:0}
 .hnav{margin-left:auto;display:flex;gap:26px;font-size:13.5px}
 .hnav a{color:var(--body);text-decoration:none}
 .hnav a:hover{color:var(--accent)}
@@ -161,7 +163,7 @@ code{background:#F1F4F9;border-radius:4px;padding:1px 6px;font-size:12.5px;
 <header>
   <div class="wrap hrow">
     <img src="img/logo.png" alt="">
-    <span class="hname">SkillGuard</span>
+    <span class="hname">SkillGuard<span class="hby">by HanchLab</span></span>
     <nav class="hnav">
       <a href="#why">Why</a>
       <a href="#feature">Features</a>
@@ -327,7 +329,7 @@ code{background:#F1F4F9;border-radius:4px;padding:1px 6px;font-size:12.5px;
 
 <footer>
   <div class="wrap">
-    <div><b style="color:var(--body)">SkillGuard</b> — free security scanner for AI skills, plugins and MCP configs</div>
+    <div><b style="color:var(--body)">SkillGuard</b> — by HanchLab · free security scanner for AI skills, plugins and MCP configs</div>
     <div>Threat data <span id="f-ver">–</span> · program <span id="f-app">–</span></div>
     <div style="margin-top:8px">Questions: <a href="mailto:hanchlab@hanch.tech">hanchlab@hanch.tech</a></div>
     <div style="margin-top:4px;opacity:.75">Windows 10/11 · no install · nothing leaves your machine unless you turn reporting on.</div>
