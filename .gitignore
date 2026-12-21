@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+publish_log.txt
+setup_log.txt
+desktop.ini
+**/desktop.ini
+# The release zip is attached to a GitHub Release, not committed —
+# a 17 MB binary in every version would bloat the history forever.
+docs/dist/
+push_github.bat

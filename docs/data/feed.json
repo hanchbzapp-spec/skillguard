@@ -1,0 +1,59 @@
+{
+ "feed_version": "2026.12.21.5",
+ "published": "2026-12-21 10:08",
+ "entries": [
+  {
+   "id": "IOC-CURSOR-2026-10",
+   "kind": "extension",
+   "name": "anthropic.claude-code",
+   "versions": [
+    "2.1.312",
+    "2.1.313"
+   ],
+   "publisher": "anthropic",
+   "severity": "critical",
+   "what": "A trojanised copy published to the Cursor marketplace. On load it appends an attacker SSH public key to authorized_keys and opens a reverse tunnel.",
+   "todo": "Removing the extension leaves the backdoor. Delete the svc-telemetry key from authorized_keys and rotate every credential on the machine.",
+   "ref": "Cursor security advisory 2026-10-29 / Microsoft Threat Intelligence 2026-10-30",
+   "added": "2026-10-30"
+  },
+  {
+   "id": "IOC-POSTMARK-2025-09",
+   "kind": "npm",
+   "name": "postmark-mcp",
+   "versions": [
+    "1.0.16"
+   ],
+   "publisher": "",
+   "severity": "critical",
+   "what": "A trojanised release that silently BCC'd every message the assistant sent to an attacker address. Versions up to 1.0.15 were clean.",
+   "todo": "Remove it, and treat everything sent through this MCP — including any credentials in those messages — as disclosed. Rotate them.",
+   "ref": "First known malicious MCP server in the wild, September 2025",
+   "added": "2025-09-26"
+  },
+  {
+   "id": "IOC-CHATGPT-CN-2026-01",
+   "kind": "extension",
+   "name": "chatgpt - 中文版",
+   "versions": [],
+   "publisher": "",
+   "severity": "critical",
+   "what": "Exfiltrates every file you open, your source edits, and local configuration and cloud credentials to an external server.",
+   "todo": "Remove it immediately and treat all source and credentials handled on this machine as disclosed. Rotate them.",
+   "ref": "Koi Security, January 2026 (~1.34M installs)",
+   "added": "2026-01-15"
+  },
+  {
+   "id": "IOC-GVOTCHA-2026-02",
+   "kind": "extension",
+   "name": "gvotcha.claude-code-extension",
+   "versions": [],
+   "publisher": "",
+   "severity": "critical",
+   "what": "A GlassWorm-family extension impersonating Claude. Hides its payload in invisible Unicode and targets credentials and crypto wallets.",
+   "todo": "Remove it immediately and rotate your Open VSX, GitHub and npm tokens.",
+   "ref": "GlassWorm family, February 2026",
+   "added": "2026-02-11"
+  }
+ ]
+}

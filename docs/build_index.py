@@ -1,0 +1,50 @@
+# -*- coding: utf-8 -*-
+"""feed.json 을 읽어 index.json 을 다시 만든다.
+
+클라이언트는 index.json 을 먼저 받아 해시를 확인한 뒤에만 feed.json 을
+반영한다. 그래서 feed.json 을 고쳤으면 반드시 이걸 돌려야 한다.
+publish_site.ps1 이 push 전에 자동으로 부른다.
+"""
+import hashlib
+import json
+import time
+from pathlib import Path
+
+# 공개 배포 주소. 도메인이 정해지면 여기만 바꾸면 된다.
+# 홈페이지의 받기 버튼과 클라이언트 안내가 이 값을 쓴다.
+APP_URL = "https://skillguard.hanch.tech/dist/SkillGuard-Portable.zip"
+
+HERE = Path(__file__).parent
+APP_VERSION = "1.1.0"          # 프로그램 새 버전을 올릴 때 같이 고친다
+
+feed_path = HERE / "data" / "feed.json"
+raw = feed_path.read_bytes()
+feed = json.loads(raw.decode("utf-8"))
+
+# 버전은 날짜 + 그날 몇 번째인지
+today = time.strftime("%Y.%m.%d")
+old = ""
+idx_path = HERE / "data" / "index.json"
+if idx_path.is_file():
+    try:
+        old = json.loads(idx_path.read_text("utf-8")).get("feed_version", "")
+    except Exception:
+        old = ""
+seq = int(old.rsplit(".", 1)[1]) + 1 if old.startswith(today) else 1
+feed["feed_version"] = f"{today}.{seq}"
+feed["published"] = time.strftime("%Y-%m-%d %H:%M")
+
+raw = json.dumps(feed, ensure_ascii=False, indent=1).encode("utf-8")
+feed_path.write_bytes(raw)
+
+idx = {
+    "feed_version": feed["feed_version"],
+    "published": feed["published"],
+    "count": len(feed.get("entries", [])),
+    "feed_sha256": hashlib.sha256(raw).hexdigest(),
+    "app_version": APP_VERSION,
+    "app_url": APP_URL,
+}
+idx_path.write_text(json.dumps(idx, ensure_ascii=False, indent=1), "utf-8")
+print("feed {0} / {1} entries / {2}...".format(
+    idx["feed_version"], idx["count"], idx["feed_sha256"][:16]))

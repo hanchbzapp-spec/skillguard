@@ -1,0 +1,494 @@
+/* SkillGuard 화면.
+   검사는 서버(= 기존 엔진)가 하고, 여기서는 보여주기만 한다. */
+"use strict";
+const TOKEN = document.body.dataset.token;
+const $ = (s) => document.querySelector(s);
+const VERDICT = {
+  "사용 금지":   { cls: "bad",  dots: "●●●", key: "bad"  },
+  "확인 후 사용": { cls: "warn", dots: "●●○", key: "warn" },
+  "검토 권장":   { cls: "info", dots: "●○○", key: "info" },
+  "이상 없음":   { cls: "ok",   dots: "○○○", key: "ok"   },
+};
+const LABEL = { "사용 금지": "사용 금지", "확인 후 사용": "확인 필요",
+                "검토 권장": "참고만", "이상 없음": "걸린 것 없음" };
+// 판정값(열쇠)은 서버와 주고받는 내부 값이라 그대로 둔다. 화면에 나갈 때만 옮긴다.
+const label = v => T(LABEL[v] || v);
+const GROUPNAME = {};
+const COUNTS = {};
+let picked = null;   // 고른 검사 범위. null 이면 이 PC 전체
+let pickedPath = "";   // 사람이 고른 폴더·파일 경로
+let pickedKind = "";   // "dir" 또는 "file"
+let rows = [], cursor = 0, timer = null, filter = null, selected = -1, startedAt = 0;
+
+const api = (p, opt) => fetch(p + (p.includes("?") ? "&" : "?") + "t=" + TOKEN,
+  Object.assign({ headers: { "Content-Type": "application/json", "X-SG-Token": TOKEN } }, opt || {}))
+  .then(r => r.json());
+
+/* 화면에 박혀 있는 한국어를 먼저 영어로 바꾼다.
+   다른 그리기보다 앞서야 깜빡임이 없다. */
+applyLang();
+
+/* ── 시작 ── */
+api("/api/state").then(s => {
+  $("#c-all").textContent = s.total;
+  $("#sub-count").textContent = s.total;
+  const box = $("#navgroups");
+  s.groups.forEach(g => {
+    GROUPNAME[g.id] = g.name;
+    const n = s.counts[g.id] || 0;
+    COUNTS[g.id] = n;
+    const b = document.createElement("button");
+    b.className = "nav"; b.dataset.group = g.id;
+    b.innerHTML = `<span></span><b></b>`;
+    b.firstChild.textContent = g.name;
+    b.lastChild.textContent = n;
+    if (!n) b.disabled = true;
+    b.onclick = () => pick(g.id);
+    box.appendChild(b);
+  });
+  COUNTS[""] = s.total;
+
+  // 버전과 마지막 갱신일
+  $("#v-app").textContent = s.app_version || "–";
+  $("#v-feed").textContent = s.feed_version
+    ? (s.feed_at ? TF("위험 정보 {ver} · {at}", { ver: s.feed_version, at: s.feed_at })
+                 : TF("위험 정보 {ver}", { ver: s.feed_version }))
+    : T("위험 정보 아직 안 받음");
+  showUpdate(s.update || {});
+  showWatch(s.watch || {});
+}).catch(() => {});
+
+/* 메뉴를 누르면 '어디를 검사할지' 만 정한다.
+   실제 검사는 검사 버튼을 눌러야 시작한다 —
+   누르자마자 드라이브 전체를 훑기 시작하면 되돌릴 방법이 없다. */
+function pick(group) {
+  picked = group; pickedPath = ""; pickedKind = "";
+  markNav(group === null ? "#nav-all" : `nav .nav[data-group="${group}"]`);
+  const isAll = !group;
+  const name = isAll ? T("이 PC 전체") : (GROUPNAME[group] || "");
+  $("#empty-title").textContent = isAll
+    ? T("아직 검사하지 않았습니다") : TF("{name} 검사", { name });
+  $("#btn-scan-label").textContent = isAll ? T("이 PC 전체 검사") : TF("{name} 검사", { name });
+  $("#sub-count").textContent = COUNTS[group || ""] ?? "–";
+  $("#empty-sub").lastChild.textContent = isAll
+    ? T("개 대상 · 드라이브 전체 훑기") : T("개 대상");
+  $("#btn-scan-quick").classList.toggle("hide", !isAll);
+  show("empty");
+}
+
+$("#btn-scan-deep").onclick = () => startScan(picked, !picked);
+$("#btn-scan-quick").onclick = () => startScan(null, false);
+$("#nav-all").onclick = () => pick(null);
+$("#btn-again").onclick = () => show("empty");
+$("#btn-stop").onclick = () => api("/api/stop", { method: "POST" });
+$("#btn-report").onclick = $("#btn-report2").onclick = () => {
+  api("/api/report", { method: "POST" }).then(() => {
+    $("#btn-report2").classList.remove("flash");
+  });
+};
+
+function show(which) {
+  ["empty", "running", "results", "settings"].forEach(id =>
+    $("#" + id).classList.toggle("hide", id !== which));
+}
+
+function startScan(group, deep) {
+  rows = []; cursor = 0; filter = null; selected = -1; startedAt = Date.now();
+  $("#list").innerHTML = "";
+  $("#detail").innerHTML = `<p class="muted">${T("항목을 고르면 여기에 자세히 나옵니다.")}</p>`;
+  $("#p-fill").style.width = "0"; $("#p-note").textContent = "";
+  ["t-bad", "t-warn", "t-info", "t-ok"].forEach(i => $("#" + i).textContent = "0");
+  setStep(deep ? 1 : 2);
+  $(".track").classList.toggle("idle", !!deep);
+  show("running");
+  const payload = { group, deep };
+  if (pickedPath) { payload.path = pickedPath; payload.pick = pickedKind; }
+  api("/api/scan", { method: "POST", body: JSON.stringify(payload) })
+    .then(() => { clearInterval(timer); timer = setInterval(poll, 350); });
+}
+
+function setStep(n) {
+  [1, 2, 3].forEach(i => {
+    const el = $("#st" + i);
+    el.classList.toggle("on", i === n);
+    el.classList.toggle("ok", i < n);
+  });
+}
+
+function poll() {
+  api("/api/progress?since=" + cursor).then(p => {
+    cursor = p.cursor;
+    if (p.rows.length) { rows = rows.concat(p.rows); addRows(p.rows); }
+    if (p.phase === "sweep") {
+      setStep(1);
+      $("#st1").querySelector("em").textContent = TF("폴더 {walked}곳 · {found}개 발견", { walked: p.walked.toLocaleString(), found: p.found });
+      $("#p-done").textContent = p.found;
+      $("#p-total").textContent = T("개 발견");
+      $("#p-eta").textContent = p.zone;
+      $(".track").classList.add("idle");
+    } else if (p.phase === "scan") {
+      setStep(2);
+      $("#st1").querySelector("em").textContent = p.found ? TF("완료 · {found}개 발견", { found: p.found }) : T("완료");
+      $(".track").classList.remove("idle");
+      $("#p-done").textContent = p.done;
+      $("#p-total").textContent = " / " + p.total;
+      $("#p-fill").style.width = (p.total ? (p.done / p.total * 100) : 0) + "%";
+      if (p.done > 3 && p.total > p.done) {
+        const per = (Date.now() - startedAt) / p.done;
+        const left = Math.round(per * (p.total - p.done) / 1000);
+        $("#p-eta").textContent = T("남은 시간 약 ") + (left > 60
+          ? Math.round(left / 60) + T("분") : left + T("초"));
+      }
+    }
+    $("#p-where").textContent = p.where || "";
+    if (p.note) $("#p-note").textContent = p.note;
+    tally();
+    if (p.phase === "done") { clearInterval(timer); finish(p); }
+  }).catch(() => clearInterval(timer));
+}
+
+function tally() {
+  const c = { bad: 0, warn: 0, info: 0, ok: 0 };
+  rows.forEach(r => { const v = VERDICT[r.verdict]; if (v) c[v.key]++; });
+  $("#t-bad").textContent = c.bad; $("#t-warn").textContent = c.warn;
+  $("#t-info").textContent = c.info; $("#t-ok").textContent = c.ok;
+  return c;
+}
+
+function addRows() { /* 결과 화면에서 한 번에 그린다 */ }
+
+function finish(p) {
+  setStep(3);
+  const c = tally();
+  $("#r-sub").textContent =
+    TF("{rows}개 대상 · {when} · {sec}초 걸림",
+       { rows: rows.length, when: new Date().toLocaleString(), sec: p.elapsed });
+  $("#r-title").textContent = c.bad ? T("확인이 필요한 항목이 있습니다") : T("검사를 마쳤습니다");
+  const chips = $("#chips"); chips.innerHTML = "";
+  mkChip(chips, null, T("전체 ") + rows.length, "all");
+  [["사용 금지", "bad"], ["확인 후 사용", "warn"], ["검토 권장", "info"], ["이상 없음", "ok"]]
+    .forEach(([v, k]) => { if (c[k]) mkChip(chips, v, `${VERDICT[v].dots} ${label(v)} ${c[k]}`, k); });
+  draw();
+  $("#btn-report").disabled = $("#btn-quar").disabled = false;
+  $("#sidenote").textContent = "";
+  $("#btn-report2").classList.add("flash");
+  show("results");
+}
+
+function mkChip(box, verdict, text, cls) {
+  const b = document.createElement("button");
+  b.className = "chip " + cls; b.textContent = text;
+  b.setAttribute("aria-pressed", String(filter === verdict));
+  b.onclick = () => { filter = (filter === verdict) ? null : verdict; finishChips(); draw(); };
+  box.appendChild(b);
+}
+function finishChips() {
+  [...$("#chips").children].forEach((b, i) => {
+    const v = i === 0 ? null : ["사용 금지", "확인 후 사용", "검토 권장", "이상 없음"]
+      .filter(x => rows.some(r => r.verdict === x))[i - 1];
+    b.setAttribute("aria-pressed", String(filter === v));
+  });
+}
+
+function draw() {
+  const list = $("#list"); list.innerHTML = "";
+  const groups = [["user", T("직접 추가"), T("실제로 고른 것 — 여기를 먼저")],
+                  ["mixed", T("앱 설정 파일"), T("파일은 앱이 쓰지만 MCP 서버는 내가 넣은 것")],
+                  ["vendor", T("제조사 기본"), T("도구를 깔면 딸려오는 것")]];
+  const order = { "사용 금지": 0, "확인 후 사용": 1, "검토 권장": 2, "이상 없음": 3 };
+  groups.forEach(([tag, name, hint]) => {
+    const items = rows.filter(r => r.tag === tag && (!filter || r.verdict === filter))
+      .sort((a, b) => (order[a.verdict] - order[b.verdict]) || (b.score - a.score));
+    if (!items.length) return;
+    const h = document.createElement("div");
+    h.className = "gh";
+    h.innerHTML = "<span></span><em></em>";
+    h.firstChild.textContent = `${name} ${items.length}`;
+    h.lastChild.textContent = hint;
+    list.appendChild(h);
+    items.forEach(r => list.appendChild(mkRow(r)));
+  });
+  if (!list.children.length)
+    list.innerHTML = `<p class="muted">${T("이 조건에 해당하는 항목이 없습니다.")}</p>`;
+}
+
+function mkRow(r) {
+  const v = VERDICT[r.verdict] || VERDICT["이상 없음"];
+  const b = document.createElement("button");
+  b.className = "row";
+  b.setAttribute("aria-selected", String(selected === r.i));
+  b.innerHTML = `<span class="v v-${v.cls}"></span>
+    <span class="n"><b></b><i></i></span><span class="w"></span><span class="s"></span>`;
+  b.querySelector(".v").textContent = `${v.dots} ${label(r.verdict)}`;
+  b.querySelector("b").textContent = r.name;
+  b.querySelector("i").textContent = r.path;
+  b.querySelector(".w").textContent = r.who || "—";
+  b.querySelector(".s").textContent =
+    r.crit || r.high ? TF("치명 {crit} · 높음 {high}", { crit: r.crit, high: r.high })
+                     : (r.weak ? TF("참고 {weak}", { weak: r.weak }) : "—");
+  b.onclick = () => { selected = r.i; openDetail(r.i); draw(); };
+  return b;
+}
+
+function openDetail(i) {
+  api("/api/detail?i=" + i).then(d => {
+    const v = VERDICT[d.verdict] || VERDICT["이상 없음"];
+    const el = $("#detail");
+    el.innerHTML = "";
+    const head = document.createElement("div");
+    head.className = "dhead";
+    head.innerHTML = `<img src="/static/img/read.png?t=${TOKEN}" alt="">
+      <div><div class="v v-${v.cls}" style="font-weight:700;font-size:12.5px"></div><h2></h2></div>`;
+    head.querySelector(".v").textContent = `${v.dots} ${label(d.verdict)}`;
+    head.querySelector("h2").textContent = d.name;
+    el.appendChild(head);
+    const path = document.createElement("p"); path.className = "dpath";
+    path.textContent = d.path; el.appendChild(path);
+
+    const meter = document.createElement("div");
+    meter.className = "meter";
+    meter.innerHTML = `<div class="mrow"><span style="color:var(--muted)">${TF("위험도", {})}</span><b></b></div>
+      <div class="mtrack"><div class="mfill"></div></div>
+      <div class="mnote">${T("사용 금지 기준 60점 · 확인 필요 20점")}</div>`;
+    meter.querySelector("b").textContent = d.score + T("점");
+    const f = meter.querySelector(".mfill");
+    f.style.width = Math.min(100, d.score / 60 * 100) + "%";
+    f.style.background = `var(--${v.cls})`;
+    el.appendChild(meter);
+
+    sec(el, T("언제 돌아가나"), d.entries.map(e => `${e.when} → ${e.what}`));
+    sec(el, T("그래서 무슨 일이 생기나"), d.chain);
+    sec(el, T("참고"), d.notes);
+    sec(el, T("검사하지 못한 항목"), d.gaps);
+
+    if (d.findings.length) {
+      const h3 = document.createElement("h3");
+      h3.textContent = T("탐지 상세"); el.appendChild(h3);
+      d.findings.forEach(fi => {
+        const box = document.createElement("div"); box.className = "fi";
+        box.innerHTML = `<div class="fh"><span class="sev sev-${fi.sev}"></span>
+          <span class="rid"></span><span class="rid"></span></div>
+          <div class="fm"></div><div class="fa"></div>`;
+        box.querySelector(".sev").textContent = fi.sevName;
+        box.querySelectorAll(".rid")[0].textContent = fi.id;
+        box.querySelectorAll(".rid")[1].textContent =
+          fi.where + (fi.line ? ":" + fi.line : "") + (fi.weak ? " · 증거 약함" : "");
+        box.querySelector(".fm").textContent = fi.msg;
+        box.querySelector(".fa").textContent = fi.advice;
+        if (fi.context) { const pre = document.createElement("pre"); pre.textContent = fi.context; box.appendChild(pre); }
+        el.appendChild(box);
+      });
+    }
+    if (d.verdict !== "이상 없음") {
+      const act = document.createElement("div"); act.className = "dact";
+      const q = document.createElement("button");
+      q.className = "danger"; q.textContent = T("격리하기");
+      q.onclick = () => {
+        if (!confirm(TF("{name} 을(를) 격리 폴더로 옮깁니다.\n삭제하지 않습니다.\n\n계속할까요?", { name: d.name }))) return;
+        api("/api/quarantine", { method: "POST", body: JSON.stringify({ i }) })
+          .then(r => { q.disabled = true; q.textContent = r.moved ? T("격리함으로 옮김") : T("격리 실패"); });
+      };
+      act.appendChild(q); el.appendChild(act);
+    }
+  });
+}
+
+function sec(el, title, items) {
+  if (!items || !items.length) return;
+  const h = document.createElement("h3"); h.textContent = title; el.appendChild(h);
+  const ul = document.createElement("ul");
+  items.forEach(t => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+  el.appendChild(ul);
+}
+
+
+/* ── 폴더·파일 직접 검사 ─────────────────────────────────────
+   웹 화면의 파일 선택은 보안 때문에 실제 경로를 주지 않는다.
+   그래서 같은 PC에서 도는 서버에 부탁해 운영체제 대화상자를 띄운다. */
+function markNav(sel) {
+  document.querySelectorAll("nav .nav").forEach(b => b.classList.remove("on"));
+  const el = document.querySelector(sel);
+  if (el) el.classList.add("on");
+}
+
+function pickPath(kind) {
+  const btn = $(kind === "dir" ? "#nav-dir" : "#nav-file");
+  btn.disabled = true;
+  api("/api/pick", { method: "POST", body: JSON.stringify({ kind }) })
+    .then(r => {
+      if (!r.path) return;                       // 취소한 것이다 — 아무 일도 하지 않는다
+      pickedPath = r.path; pickedKind = kind; picked = null;
+      markNav(kind === "dir" ? "#nav-dir" : "#nav-file");
+      const word = kind === "dir" ? "폴더" : "파일";
+      $("#empty-title").textContent = TF("{name} 검사", { name: word });
+      $("#btn-scan-label").textContent = TF("{name} 검사", { name: T("이 ") + word });
+      $("#sub-count").textContent = "";
+      $("#empty-sub").lastChild.textContent = r.path;
+      $("#btn-scan-quick").classList.add("hide");
+      show("empty");
+    })
+    .catch(() => {})
+    .finally(() => { btn.disabled = false; });
+}
+
+$("#nav-dir").onclick = () => pickPath("dir");
+$("#nav-file").onclick = () => pickPath("file");
+
+/* ── 설정 ──────────────────────────────────────────────── */
+let roots = [];
+
+function drawRoots() {
+  const ul = $("#roots");
+  ul.innerHTML = "";
+  if (!roots.length) {
+    const li = document.createElement("li");
+    li.className = "muted"; li.textContent = T("등록된 폴더가 없습니다.");
+    ul.appendChild(li); return;
+  }
+  roots.forEach((r, i) => {
+    const li = document.createElement("li");
+    const sp = document.createElement("span"); sp.textContent = r;
+    const x = document.createElement("button");
+    x.className = "rm"; x.textContent = T("삭제"); x.title = r;
+    x.onclick = () => { roots.splice(i, 1); saveSettings(); };
+    li.appendChild(sp); li.appendChild(x); ul.appendChild(li);
+  });
+}
+
+function saveSettings() {
+  const lg = document.querySelector('input[name="lang"]:checked');
+  api("/api/settings", {
+    method: "POST",
+    body: JSON.stringify({ roots, lang: lg ? lg.value : undefined }),
+  }).then(r => {
+    roots = r.roots || [];
+    drawRoots();
+    const n = $("#setsaved");
+    n.textContent = T("저장했습니다.");
+    clearTimeout(saveSettings._t);
+    saveSettings._t = setTimeout(() => { n.textContent = ""; }, 2200);
+  }).catch(() => { $("#setsaved").textContent = T("저장하지 못했습니다."); });
+}
+
+$("#btn-settings").onclick = () => {
+  api("/api/state").then(s => {
+    roots = s.roots || [];
+    drawRoots();
+    const r = document.querySelector(`input[name="lang"][value="${s.lang}"]`);
+    if (r) r.checked = true;
+    $("#setsaved").textContent = "";
+    markNav("#btn-settings");
+    show("settings");
+  });
+};
+
+$("#btn-root-add").onclick = () => {
+  const b = $("#btn-root-add"); b.disabled = true;
+  api("/api/pick", { method: "POST", body: JSON.stringify({ kind: "dir" }) })
+    .then(r => { if (r.path) { roots.push(r.path); saveSettings(); } })
+    .catch(() => {})
+    .finally(() => { b.disabled = false; });
+};
+
+document.querySelectorAll('input[name="lang"]').forEach(
+  el => el.addEventListener("change", saveSettings));
+
+
+/* ── 업데이트 알림 ───────────────────────────────────────────
+   트레이 풍선은 한 번 뜨고 사라진다. 자리를 비웠다 돌아온 사람도
+   볼 수 있어야 하므로, 창 안에도 남겨 둔다. */
+function showUpdate(u) {
+  const has = !!(u && u.newer && u.latest);
+  $("#v-badge").classList.toggle("hide", !has);
+  const bar = $("#updbar");
+  if (!has || sessionStorage.getItem("sg-upd-closed") === u.latest) {
+    bar.classList.add("hide");
+  } else {
+    $("#upd-text").textContent = TF("새 버전 {ver} 이(가) 있습니다. 프로그램은 자동으로 받지 않습니다.", { ver: u.latest });
+    const a = $("#upd-link");
+    if (u.url) { a.href = u.url; a.classList.remove("hide"); }
+    else { a.classList.add("hide"); }
+    bar.classList.remove("hide");
+  }
+  const st = $("#upd-state");
+  if (st) {
+    st.textContent = has
+      ? (u.at ? TF("새 버전 {ver} 있음 · {at} 확인", { ver: u.latest, at: u.at })
+              : TF("새 버전 {ver} 있음", { ver: u.latest }))
+      : (u && u.at ? TF("최신입니다 · {at} 확인", { at: u.at })
+                   : T("아직 확인한 적이 없습니다."));
+  }
+}
+
+$("#upd-close").onclick = () => {
+  // 이번에 띄운 창에서만 닫는다. 다시 열면 또 보인다 — 넘길 일이 아니다.
+  const t = $("#upd-text").textContent.match(/새 버전 ([^\s]+)/);
+  if (t) sessionStorage.setItem("sg-upd-closed", t[1]);
+  $("#updbar").classList.add("hide");
+};
+
+function checkUpdate(where) {
+  const btn = $("#btn-checkupd");
+  if (btn) { btn.disabled = true; }
+  if (where) where.textContent = T("확인 중…");
+  return api("/api/checkupdate", { method: "POST", body: "{}" })
+    .then(r => {
+      if (!r.ok) {
+        // 파이썬 오류 원문을 그대로 보여주지 않는다. 자세한 건 툴팁에만 남긴다.
+        if (where) {
+          where.textContent = T("확인하지 못했습니다. 사이트에 연결되지 않습니다.");
+          where.title = r.error || "";
+        }
+        return;
+      }
+      const bits = [];
+      if (r.feed_newer) bits.push(TF("위험 정보 {ver} 반영 ({n}건)",
+                                { ver: r.feed_version, n: r.count }));
+      if (r.app_newer) bits.push(TF("새 버전 {ver} 있음", { ver: r.app_latest }));
+      if (where) where.textContent = bits.length ? bits.join(" · ") : T("최신입니다.");
+      showUpdate({ newer: r.app_newer, latest: r.app_latest, url: r.app_url, at: "방금" });
+      return api("/api/state").then(s => {
+        $("#v-feed").textContent = s.feed_version
+          ? `위험 정보 ${s.feed_version}${s.feed_at ? " · " + s.feed_at : ""}`
+          : "위험 정보 아직 안 받음";
+      });
+    })
+    .catch(() => { if (where) where.textContent = T("확인하지 못했습니다."); })
+    .finally(() => { if (btn) btn.disabled = false; });
+}
+
+$("#btn-checkupd").onclick = () => checkUpdate($("#upd-state"));
+$("#ver").onclick = () => { $("#btn-settings").click(); setTimeout(() => checkUpdate($("#upd-state")), 60); };
+
+
+/* ── 실시간 감시 ─────────────────────────────────────────────
+   켜 두면 파일이 새로 생기거나 바뀔 때 그때그때 검사한다.
+   트레이 메뉴의 같은 기능과 상태를 공유한다. */
+function showWatch(w) {
+  const on = !!(w && w.on);
+  const b = $("#btn-watch");
+  b.classList.toggle("watching", on);
+  // 켜 놓고 볼 폴더가 없으면 아무 일도 안 일어난다. 그 사실을 숨기지 않는다.
+  const txt = on
+    ? (w.roots ? TF("실시간 감시 켜짐 · {n}곳", { n: w.roots })
+               : T("실시간 감시 켜짐 · 감시할 폴더 없음"))
+    : T("실시간 감시 꺼짐");
+  // 점(dot) 은 남기고 글자만 바꾼다
+  const dot = b.querySelector(".dot");
+  b.textContent = "";
+  if (dot) b.appendChild(dot);
+  b.appendChild(document.createTextNode(txt));
+}
+
+$("#btn-watch").onclick = () => {
+  const b = $("#btn-watch");
+  const turningOn = !b.classList.contains("watching");
+  b.disabled = true;
+  api("/api/watch", { method: "POST", body: JSON.stringify({ on: turningOn }) })
+    .then(r => {
+      showWatch(r);
+      if (!r.ok && r.error) alert(T("감시를 켜지 못했습니다.\n") + r.error);
+    })
+    .catch(() => {})
+    .finally(() => { b.disabled = false; });
+};

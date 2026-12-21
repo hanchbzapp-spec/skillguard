@@ -1,0 +1,21 @@
+name = "skillguard"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# 오래된 기록을 스스로 지운다 (400일 이전)
+[triggers]
+crons = ["17 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "skillguard"
+database_id = "PUT_YOUR_D1_DATABASE_ID_HERE"
+
+[vars]
+# 위험 정보(index.json / feed.json)가 실제로 있는 곳.
+# GitHub Pages 든 어디든, /data/ 아래에 두 파일이 있으면 된다.
+DATA_BASE = "https://YOUR-PAGES-DOMAIN"
+
+# ADMIN_KEY 와 SALT 는 여기 적지 않는다. 비밀이므로 아래 명령으로 넣는다.
+#   npx wrangler secret put ADMIN_KEY
+#   npx wrangler secret put SALT
