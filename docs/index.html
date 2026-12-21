@@ -345,6 +345,29 @@ const DAY = 86400000;
    "send nothing" is the default. See counter/ for a server you can deploy. */
 const COUNTER = "https://skillguard.hallyu.workers.dev/hit";   // e.g. "https://skillguard.YOUR-SUBDOMAIN.workers.dev/hit"
 
+/* Page-view counter. Same rule as above: leave VISITS empty and nothing is sent.
+   Nothing is stored in your browser — no cookie, no localStorage. The server
+   counts a visitor by hashing the connecting address with a salt that changes
+   every day, and never writes the address itself. */
+const VISITS = "https://skillguard.hallyu.workers.dev/v";
+
+function countVisit() {
+  if (!VISITS) return;
+  try {
+    let ref = "";
+    try { if (document.referrer) ref = new URL(document.referrer).hostname; } catch (e) {}
+    if (ref === location.hostname) ref = "";          // 사이트 안에서 이동한 것은 유입이 아니다
+    const body = JSON.stringify({ ref });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(VISITS, new Blob([body], { type: "application/json" }));
+    } else {
+      fetch(VISITS, { method: "POST", body, keepalive: true,
+                      headers: { "Content-Type": "application/json" } }).catch(() => {});
+    }
+  } catch (e) { /* a failed count must never affect the page */ }
+}
+countVisit();
+
 function countDownload(version) {
   if (!COUNTER) return;
   try {
