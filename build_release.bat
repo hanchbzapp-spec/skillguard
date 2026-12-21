@@ -39,13 +39,13 @@ if exist "_runtime\python\python.exe" (
 
 REM 2) 빌드
 echo [2/3] 배포본 만드는 중...
-"_runtime\python\python.exe" tools\build.py --runtime "_runtime\python" --out "dist\SkillGuard-Portable.zip"
+"_runtime\python\python.exe" tools\build.py --runtime "_runtime\python" --out "dist\SkillGuard-Portable-1.3.0.zip"
 if errorlevel 1 ( echo [중단] 빌드 실패. & pause & exit /b 1 )
 
 REM 3) 지문 다시 확인
 echo.
 echo [3/3] 만들어진 파일의 지문:
-certutil -hashfile "dist\SkillGuard-Portable.zip" SHA256 | findstr /r "^[0-9a-f]"
+certutil -hashfile "dist\SkillGuard-Portable-1.3.0.zip" SHA256 | findstr /r "^[0-9a-f]"
 
 echo.
 echo === 끝났습니다 ===
