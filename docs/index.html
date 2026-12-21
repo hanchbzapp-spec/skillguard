@@ -125,6 +125,13 @@ section{padding:62px 0}
 .dlbox .right{margin-left:auto;text-align:right}
 @media(max-width:700px){.dlbox{flex-direction:column;align-items:flex-start}
   .dlbox .right{margin-left:0;text-align:left}}
+.pager{display:flex;align-items:center;justify-content:center;gap:16px;margin:26px 0 0}
+.pager button{font:inherit;font-size:14px;color:var(--navy2);background:#fff;
+ border:1px solid var(--line);border-radius:7px;padding:8px 16px;cursor:pointer}
+.pager button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager #pg-at{font-size:13px;color:var(--faint);min-width:110px;text-align:center}
+
 .verify{margin-top:22px;padding:18px 20px;border:1px solid var(--line);
  border-radius:12px;background:var(--soft)}
 .verify h3{margin:0 0 6px;font-size:15px}
@@ -276,6 +283,12 @@ code{background:#F1F4F9;border-radius:4px;padding:1px 6px;font-size:12.5px;
       </p>
     </div>
     <div id="list"></div>
+
+    <div class="pager">
+      <button id="pg-prev" type="button">&larr; Previous</button>
+      <span id="pg-at">–</span>
+      <button id="pg-next" type="button">Next &rarr;</button>
+    </div>
   </div>
 </section>
 
@@ -307,8 +320,7 @@ code{background:#F1F4F9;border-radius:4px;padding:1px 6px;font-size:12.5px;
       the same bytes. Confirm your copy is the one published:</p>
       <code>certutil -hashfile SkillGuard-Portable.zip SHA256</code>
       <p class="hash">SHA-256 &nbsp;<b>6b6c880454b01df5ccb7e5462e7596bf2af0cf3635680c1222472b1464be9998</b></p>
-      <p class="small">If it does not match, the file is not the one released here. Don't run it.
-      <a href="https://github.com/hanchbzapp-spec/skillguard/blob/main/BUILD.md">How this is built, and what is still unverified</a>.</p>
+      <p class="small">If it does not match, the file is not the one released here. Don't run it. <a href="verify.html">How this is built, and what is still unverified</a>.</p>
     </div>
   </div>
 </section>
@@ -359,11 +371,7 @@ fetch("data/index.json").then(r => r.json()).then(idx => {
     btns.forEach(([, n]) => document.getElementById(n).textContent = "No download URL configured.");
     return;
   }
-  // Only enable the button once the file is really there — otherwise the click 404s.
-  fetch(url, { method: "HEAD" }).then(r => {
-    if (!r.ok) throw new Error(r.status);
-    const n = Number(r.headers.get("content-length") || 0);
-    const size = n ? (n / 1048576).toFixed(1) + " MB · " : "";
+  function enable(size) {
     btns.forEach(([b, note]) => {
       const a = document.getElementById(b);
       a.href = url;
@@ -372,6 +380,21 @@ fetch("data/index.json").then(r => r.json()).then(idx => {
       a.addEventListener("click", () => countDownload(idx.app_version));
       document.getElementById(note).textContent = size + "Windows 64-bit · zip";
     });
+  }
+
+  /* The file used to sit on this server, so a HEAD check could confirm it.
+     It now lives on a GitHub release, which sends no CORS headers — the check
+     would fail forever and leave the button dead. Check only what we can. */
+  let sameOrigin = false;
+  try { sameOrigin = new URL(url, location.href).origin === location.origin; }
+  catch (e) { sameOrigin = false; }
+
+  if (!sameOrigin) { enable(""); return; }
+
+  fetch(url, { method: "HEAD" }).then(r => {
+    if (!r.ok) throw new Error(r.status);
+    const n = Number(r.headers.get("content-length") || 0);
+    enable(n ? (n / 1048576).toFixed(1) + " MB · " : "");
   }).catch(() => {
     btns.forEach(([, n]) => document.getElementById(n).textContent = "Not published yet.");
   });
@@ -384,7 +407,13 @@ fetch("data/feed.json").then(r => r.json()).then(d => {
   document.getElementById("c-new").textContent =
     es.filter(e => now - Date.parse(e.added || 0) < 30 * DAY).length;
   const box = document.getElementById("list");
-  es.forEach(e => {
+
+  /* 47건을 한 번에 깔면 페이지가 한없이 길어진다. 한 쪽에 10건씩 넘겨 본다. */
+  const PER = 10;
+  let page = 0;
+  const pages = Math.max(1, Math.ceil(es.length / PER));
+
+  function draw(e) {
     const fresh = now - Date.parse(e.added || 0) < 30 * DAY;
     const div = document.createElement("div");
     div.className = "item " + (e.severity || "medium") + (fresh ? " fresh" : "");
@@ -405,7 +434,32 @@ fetch("data/feed.json").then(r => r.json()).then(d => {
     p2.textContent = (e.severity === "watch" ? "Unconfirmed. " : "Action — ") + (e.todo || "");
     const r = document.createElement("div"); r.className = "refline"; r.textContent = "Source — " + (e.ref || "");
     div.append(h, p1, p2, r); box.appendChild(div);
-  });
+  }
+
+  function render() {
+    box.innerHTML = "";
+    es.slice(page * PER, page * PER + PER).forEach(draw);
+    const first = page * PER + 1;
+    const last = Math.min(es.length, (page + 1) * PER);
+    document.getElementById("pg-at").textContent =
+      es.length ? first + "\u2013" + last + " of " + es.length : "0";
+    document.getElementById("pg-prev").disabled = (page === 0);
+    document.getElementById("pg-next").disabled = (page >= pages - 1);
+  }
+
+  function go(d) {
+    const was = page;
+    page = Math.min(pages - 1, Math.max(0, page + d));
+    if (page === was) return;
+    render();
+    // 넘긴 뒤 목록 맨 위로. 안 그러면 아래쪽에 머물러 뭐가 바뀌었는지 모른다.
+    const top = document.getElementById("feed");
+    if (top) top.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  document.getElementById("pg-prev").onclick = () => go(-1);
+  document.getElementById("pg-next").onclick = () => go(1);
+  render();
 });
 </script>
 </body>

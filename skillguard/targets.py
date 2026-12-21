@@ -447,6 +447,25 @@ def drives() -> List[Path]:
     return out or [Path("C:\\")]
 
 
+def drive_info() -> List[dict]:
+    """고를 수 있는 드라이브와 남은 용량. 화면에서 고르게 하려고 쓴다.
+
+    PC 한 대에 디스크가 여러 개면 전체 검사가 오래 걸린다. 어디를 볼지
+    사람이 정할 수 있어야 한다.
+    """
+    out = []
+    for d in drives():
+        item = {"path": str(d), "label": str(d), "total": 0, "free": 0}
+        try:
+            import shutil
+            u = shutil.disk_usage(str(d))
+            item["total"], item["free"] = u.total, u.free
+        except Exception:
+            pass
+        out.append(item)
+    return out
+
+
 def sweep(roots=None, on_progress=None, should_stop=None, skip_system=True,
           conf=None, workers=None, on_zone=None):
     """드라이브를 걸어 다니며 검사 대상을 찾는다.

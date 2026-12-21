@@ -36,6 +36,10 @@ const WORDS = {
     "them for hidden instructions and credential-stealing code.",
   "이 PC 전체 검사": "Scan this PC",
   "개 대상 · 드라이브 전체 훑기": " targets · full drive sweep",
+  "검사할 드라이브": "Drives to scan",
+  "디스크가 여러 개면 전체를 보는 데 오래 걸립니다. 필요한 것만 고르세요.":
+    "Scanning every disk takes a long time. Pick only the ones you need.",
+  "여유 {free} / {total}": "{free} free of {total}",
   "개 대상": " targets",
   "알려진 위치만 빠르게": "Known locations only (faster)",
 

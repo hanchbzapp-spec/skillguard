@@ -7,6 +7,25 @@ MINOR when a feature is added. PATCH for fixes to what is already there.
 The threat list has its own version (`YYYY.MM.DD.n`) and refreshes on its own.
 It is not listed here.
 
+## 1.3.0 — 2026-12-21
+
+### Added
+- Scan can be limited to chosen drives. A PC with several disks no longer
+  has to sweep all of them; the picker appears only when there is more than
+  one fixed drive, and leaving everything ticked behaves exactly as before.
+- `verify.html` on the site carries the build and verification notes, so they
+  can be read without going to the source repository.
+
+### Changed
+- The threat list is now published in English, with the Korean text kept
+  alongside it (`what_ko`, `todo_ko`, `ref_ko`) for the Korean app. The site
+  no longer shows a mix of the two languages.
+
+### Fixed
+- The download button stayed on "Unavailable" after the file moved to a
+  release. The page was running a HEAD check that cross-origin requests can
+  never answer.
+
 ## 1.2.0 — 2026-12-21
 
 First public release.

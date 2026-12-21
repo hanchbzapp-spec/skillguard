@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How SkillGuard is built — and what is still unverified</title>
+<meta name="description" content="How to check the SkillGuard download you have, how to rebuild it yourself, and the one part of the chain that cannot be verified yet.">
+<link rel="icon" href="img/logo.png">
+<style>
+:root{
+  --navy:#0E1F3C; --navy2:#16305C; --ink:#1A2433; --body:#44506A;
+  --faint:#7B8699; --line:#E3E8F0; --bg:#F7F9FC; --accent:#1F62D8;
+  --bad:#C0392B; --warn:#D98324; --info:#2E6FB7;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);
+  font:15px/1.7 "Inter","Pretendard","Malgun Gothic",-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:var(--accent)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+
+/* ── Header ── */
+header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hrow{display:flex;align-items:center;gap:10px;height:60px}
+.hrow img{height:28px;width:auto}
+.hname{font-weight:800;font-size:16px;letter-spacing:-.01em;color:var(--navy)}
+.hnav{margin-left:auto;display:flex;gap:26px;font-size:13.5px}
+.hnav a{color:var(--body);text-decoration:none}
+.hnav a:hover{color:var(--accent)}
+@media(max-width:700px){.hnav{display:none}}
+
+/* ── Hero ── */
+.hero{background:linear-gradient(170deg,var(--navy) 0%,var(--navy2) 100%);color:#fff;
+  padding:60px 0 68px;overflow:hidden}
+.herorow{display:flex;align-items:center;gap:48px}
+@media(max-width:820px){.herorow{flex-direction:column-reverse;text-align:center;gap:28px}}
+.herotext{flex:1;min-width:0}
+.hero h1{font-size:34px;line-height:1.35;margin:0 0 14px;letter-spacing:-.02em;font-weight:800}
+.hero h1 b{color:#6FD3E8}
+.hero p.sub{font-size:15px;color:#C3CFE2;margin:0 0 26px;line-height:1.8}
+.heroimg{width:230px;flex-shrink:0;
+  animation:float 4.2s ease-in-out infinite;will-change:transform,filter}
+@keyframes float{
+  0%,100%{transform:translateY(0);filter:drop-shadow(0 20px 30px rgba(0,0,0,.35))}
+  50%{transform:translateY(-12px);filter:drop-shadow(0 34px 38px rgba(0,0,0,.22))}
+}
+@media(prefers-reduced-motion:reduce){.heroimg{animation:none;filter:drop-shadow(0 20px 30px rgba(0,0,0,.35))}}
+.cta{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+@media(max-width:820px){.cta{justify-content:center}}
+.btn{display:inline-block;background:#fff;color:var(--navy);text-decoration:none;
+  border-radius:11px;padding:14px 26px;font-size:15px;font-weight:800;
+  box-shadow:0 6px 20px rgba(0,0,0,.22);border:0;cursor:pointer}
+.btn:hover{background:#EDF2FA}
+.btn[aria-disabled="true"]{background:#5A6B86;color:#C8D2E2;box-shadow:none;
+  pointer-events:none;cursor:default}
+.dlnote{font-size:12.5px;color:#9FB0C8}
+
+/* ── Stats ── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:-34px 0 0;
+  position:relative;z-index:5;box-shadow:0 8px 26px rgba(14,31,60,.09)}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:#fff;padding:18px 20px}
+.stat b{display:block;font-size:22px;color:var(--navy);letter-spacing:-.02em;line-height:1.3}
+.stat span{font-size:11.5px;color:var(--faint)}
+
+/* ── Sections ── */
+section{padding:62px 0}
+.sechead{margin-bottom:34px}
+.sechead h2{font-size:24px;margin:0 0 9px;letter-spacing:-.02em;color:var(--navy)}
+.sechead p{margin:0;color:var(--body);font-size:14px}
+.alt{background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+
+/* ── Incidents ── */
+.cases{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:820px){.cases{grid-template-columns:1fr}}
+.case{background:#fff;border:1px solid var(--line);border-left:3px solid var(--bad);
+  border-radius:10px;padding:18px 20px}
+.case h3{margin:0 0 4px;font-size:14.5px;color:var(--navy)}
+.case .when{font-size:11.5px;color:var(--faint);margin:0 0 9px}
+.case p{margin:0;font-size:13px;color:var(--body);line-height:1.7}
+
+/* ── Features ── */
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 22px}
+@media(max-width:820px){.feats{grid-template-columns:1fr}}
+.feat{display:flex;gap:14px}
+.feat img{width:52px;height:52px;object-fit:contain;flex-shrink:0}
+.feat h3{margin:0 0 5px;font-size:14.5px;color:var(--navy)}
+.feat p{margin:0;font-size:13px;color:var(--body);line-height:1.7}
+
+/* ── Screens ── */
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:820px){.shots{grid-template-columns:1fr}}
+.shot figure{margin:0}
+.shot img{border:1px solid var(--line);border-radius:9px;box-shadow:0 4px 14px rgba(14,31,60,.07)}
+.shot figcaption{font-size:12px;color:var(--faint);margin-top:8px;text-align:center}
+
+/* ── Threat list ── */
+.item{background:#fff;border:1px solid var(--line);border-left:3px solid var(--info);
+  border-radius:9px;padding:15px 18px;margin-bottom:10px}
+.item.critical{border-left-color:var(--bad)}
+.item.high{border-left-color:var(--warn)}
+.item.watch{border-left-color:#9AA6B8;background:#FBFCFD}
+.item.fresh{box-shadow:0 0 0 2px #FFF0D4}
+.ihead{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:7px}
+.sev{font-size:10.5px;font-weight:700;color:#fff;background:var(--info);
+  border-radius:4px;padding:2px 7px}
+.sev.critical{background:var(--bad)} .sev.high{background:var(--warn)}
+.sev.watch{background:#8795AB}
+.nm{font-weight:700;font-size:14px;color:var(--navy);word-break:break-all}
+.ver{font-size:11.5px;color:var(--faint);background:#F1F4F9;border-radius:4px;padding:1px 7px}
+.new{font-size:10px;font-weight:800;color:#fff;background:#D98324;border-radius:4px;padding:2px 6px}
+.when{margin-left:auto;font-size:11.5px;color:var(--faint)}
+.what{margin:0 0 6px;font-size:13px;color:var(--body);line-height:1.7}
+.todo{margin:0 0 6px;font-size:13px;color:var(--ink);line-height:1.7}
+.refline{font-size:11.5px;color:var(--faint)}
+
+/* ── Download ── */
+.dlbox{background:var(--navy);color:#fff;border-radius:14px;padding:34px 32px;
+  display:flex;align-items:center;gap:30px;flex-wrap:wrap}
+.dlbox h2{margin:0 0 6px;font-size:20px}
+.dlbox p{margin:0;color:#B7C4DA;font-size:13.5px;line-height:1.75}
+.dlbox .right{margin-left:auto;text-align:right}
+@media(max-width:700px){.dlbox{flex-direction:column;align-items:flex-start}
+  .dlbox .right{margin-left:0;text-align:left}}
+.verify{margin-top:22px;padding:18px 20px;border:1px solid var(--line);
+ border-radius:12px;background:var(--soft)}
+.verify h3{margin:0 0 6px;font-size:15px}
+.verify p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+.verify code{display:block;padding:9px 11px;background:#0E1F3C;color:#D6E2F5;
+ border-radius:7px;font-size:12.5px;overflow-x:auto;margin-bottom:9px}
+.verify .hash{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;
+ word-break:break-all;color:var(--body)}
+.verify .small{font-size:12.5px;margin-bottom:0}
+.req{margin-top:26px;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.req div{display:flex;gap:16px;font-size:13px;padding:11px 18px;border-bottom:1px solid var(--line)}
+.req div:last-child{border-bottom:0}
+.req dt{width:132px;flex-shrink:0;color:var(--faint);margin:0}
+.req dd{margin:0;color:var(--ink)}
+
+/* ── Footer ── */
+footer{border-top:1px solid var(--line);padding:30px 0 44px;
+  font-size:12.5px;color:var(--faint);line-height:1.9}
+.notice{background:#FFF7E8;border:1px solid #F0DCB4;color:#6B4A10;
+  border-radius:10px;padding:14px 18px;font-size:13px;line-height:1.75;margin-top:22px}
+code{background:#F1F4F9;border-radius:4px;padding:1px 6px;font-size:12.5px;
+  font-family:ui-monospace,Consolas,monospace}
+</style>
+<style>
+/* 이 페이지만 쓰는 읽기용 폭과 간격. */
+.doc{max-width:720px;margin:0 auto;padding:54px 24px 10px}
+.doc h1{font-size:30px;line-height:1.25;color:var(--navy);margin:0 0 14px}
+.doc .standfirst{font-size:16px;color:var(--body);margin:0 0 34px;line-height:1.65}
+.doc h2{font-size:19px;color:var(--navy);margin:38px 0 12px}
+.doc p{color:var(--body);line-height:1.72;margin:0 0 14px}
+.doc pre{background:var(--navy);color:#DCE6F7;padding:13px 16px;border-radius:8px;
+ overflow-x:auto;font-size:13px;margin:0 0 14px}
+.doc code{font-size:13px}
+.doc .hash{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;
+ word-break:break-all;color:var(--ink);background:#EDF2FA;border-radius:6px;
+ padding:9px 12px;display:block;margin:0 0 14px}
+.doc .gap{border-left:3px solid var(--warn);background:#FEF8EF;padding:14px 18px;
+ border-radius:0 8px 8px 0;margin:22px 0}
+.doc .gap p{margin:0;color:var(--ink)}
+.doc .back{display:inline-block;margin:0 0 26px;font-size:14px;color:var(--accent);
+ text-decoration:none}
+.doc .back:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+
+<div class="doc">
+  <a class="back" href="./">&larr; SkillGuard</a>
+
+  <h1>Building, and checking what you downloaded</h1>
+  <p class="standfirst">A security tool you cannot verify is just one more binary
+    asking for trust. So the release zip is built to be reproducible: the same
+    inputs always produce the same bytes, and therefore the same SHA-256.</p>
+
+  <h2>Check the file you have</h2>
+  <p>On Windows:</p>
+  <pre>certutil -hashfile SkillGuard-Portable.zip SHA256</pre>
+  <p>On macOS or Linux:</p>
+  <pre>shasum -a 256 SkillGuard-Portable.zip</pre>
+  <p>Compare it with the value below. If it differs, the file is not the one
+    that was published. Do not run it.</p>
+  <span class="hash">package sha256 &nbsp; 6b6c880454b01df5ccb7e5462e7596bf2af0cf3635680c1222472b1464be9998</span>
+
+  <h2>Build it yourself</h2>
+  <pre>python tools/build.py --runtime &lt;path to the python folder&gt;</pre>
+  <p>It prints two hashes: one for the runtime tree, one for the finished zip.
+    Both must match the values on this page.</p>
+  <p>The script fixes everything that normally makes a zip differ from one run
+    to the next: entry order, timestamps, permissions, compression level.
+    <code>__pycache__</code> and <code>.pyc</code> files never enter the archive.</p>
+
+  <h2>The runtime — read this part</h2>
+  <p>The zip carries a CPython <b>3.12.8</b> runtime for Windows, about 47 MB.
+    It is not held in the source repository, and it is the weak point of the chain.</p>
+  <p>It is not the official embeddable package from python.org: that one has no
+    tkinter, which this program needs for its tray and dialogs. What ships here
+    was assembled from a standard CPython Windows install, trimmed to what the
+    program uses, and it carries tcl/tk for that reason.</p>
+  <p>So it cannot be matched byte for byte against anything published upstream.
+    What can be checked today is that the copy you have is the copy that was
+    released:</p>
+  <span class="hash">runtime sha256 &nbsp; 87beb6071d6f407140b4cc625a45993e10f17e2e601be0fd3cccf81ad84a3ff3</span>
+  <p>No <code>sitecustomize.py</code>, <code>usercustomize.py</code> or
+    <code>.pth</code> file is present in it, which is where a tampered runtime
+    would usually hide.</p>
+
+  <div class="gap">
+    <p><b>Known gap, stated plainly.</b> Until the runtime is rebuilt from
+      official artifacts that each have a published hash, "reproducible" here
+      means the assembly is reproducible, not the whole chain. That work is open.</p>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div><b style="color:var(--body)">SkillGuard</b> — free security scanner for AI skills, plugins and MCP configs</div>
+    <div><a href="./">Back to SkillGuard</a></div>
+    <div style="margin-top:8px">Questions: <a href="mailto:hanchlab@hanch.tech">hanchlab@hanch.tech</a></div>
+    <div style="margin-top:4px;opacity:.75">Windows 10/11 · no install · nothing leaves your machine unless you turn reporting on.</div>
+  </div>
+</footer>
+</body>
+</html>

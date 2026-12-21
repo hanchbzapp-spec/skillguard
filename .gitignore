@@ -8,3 +8,6 @@ desktop.ini
 # a 17 MB binary in every version would bloat the history forever.
 docs/dist/
 push_github.bat
+
+# 빌드할 때만 쓰는 런타임 — 저장소에 넣지 않는다
+_runtime/

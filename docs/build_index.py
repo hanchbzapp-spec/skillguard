@@ -15,7 +15,7 @@ from pathlib import Path
 APP_URL = "https://github.com/hanchbzapp-spec/skillguard/releases/latest/download/SkillGuard-Portable.zip"
 
 HERE = Path(__file__).parent
-APP_VERSION = "1.2.0"          # 프로그램 새 버전을 올릴 때 같이 고친다
+APP_VERSION = "1.3.0"          # 프로그램 새 버전을 올릴 때 같이 고친다
 
 feed_path = HERE / "data" / "feed.json"
 raw = feed_path.read_bytes()

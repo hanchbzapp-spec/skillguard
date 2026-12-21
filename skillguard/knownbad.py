@@ -62,7 +62,7 @@ PKG_HITS = [
 ]
 
 
-_FEED_CACHE = {"at": 0.0, "sigs": []}
+_FEED_CACHE = {"at": 0.0, "sigs": [], "lang": ""}
 
 
 def _feed_sigs() -> List[Sig]:
@@ -70,23 +70,40 @@ def _feed_sigs() -> List[Sig]:
 
     데이터일 뿐이라 실행되지 않는다. 모양이 안 맞는 항목은 버린다."""
     import time as _t
-    if _t.time() - _FEED_CACHE["at"] < 60:
-        return _FEED_CACHE["sigs"]
     out = []
+    # 위험 정보는 영어가 기본이고 한국어가 *_ko 에 같이 온다.
+    # 화면 언어에 맞는 쪽을 고른다 — 없으면 영어로 떨어진다.
+    try:
+        from . import i18n
+        ko = (i18n.lang() == "ko")
+    except Exception:
+        ko = False
+
+    def pick(e, key):
+        if ko:
+            v = e.get(key + "_ko")
+            if v:
+                return v
+        return e.get(key, "")
+
+    if _t.time() - _FEED_CACHE["at"] < 60 and _FEED_CACHE["lang"] == ("ko" if ko else "en"):
+        return _FEED_CACHE["sigs"]
+
     try:
         from .feed import load_entries
         for e in load_entries():
             try:
                 out.append(Sig(kind=e["kind"], ident=str(e["name"]).lower(),
                                versions=tuple(e.get("versions") or ()),
-                               what=e.get("what", ""), todo=e.get("todo", ""),
-                               ref=e.get("ref", ""),
+                               what=pick(e, "what"), todo=pick(e, "todo"),
+                               ref=pick(e, "ref"),
                                severity=e.get("severity") or "critical"))
             except Exception:
                 continue
     except Exception:
         out = []
     _FEED_CACHE["at"] = _t.time()
+    _FEED_CACHE["lang"] = "ko" if ko else "en"
     _FEED_CACHE["sigs"] = out
     return out
 

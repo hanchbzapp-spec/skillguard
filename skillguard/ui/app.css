@@ -189,6 +189,15 @@ main{flex-grow:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
 }
 
 /* ── 설정 화면 ──────────────────────────────────────────── */
+
+/* 검사할 드라이브 고르기. 디스크가 여럿인 PC 에서 전체 훑기는 오래 걸린다. */
+.drives{margin:14px auto 0;max-width:420px;text-align:left;border:1px solid var(--line);
+ border-radius:10px;padding:12px 14px;background:var(--soft)}
+.drivehead{font-size:12px;color:var(--muted);margin-bottom:8px}
+.drivenote{font-size:11.5px;color:var(--muted);margin:8px 0 0}
+.drv{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:13px}
+.drv input{width:15px;height:15px;accent-color:var(--blue);cursor:pointer}
+.drv .cap{margin-left:auto;font-size:11.5px;color:var(--muted)}
 .setwrap{max-width:640px;margin:0 auto;padding:30px 28px 40px;overflow-y:auto}
 .setwrap h2{font-size:19px;margin:0 0 18px;color:var(--navy)}
 .setcard{padding:18px 20px;margin-bottom:16px}

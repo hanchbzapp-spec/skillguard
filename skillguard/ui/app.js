@@ -32,6 +32,7 @@ applyLang();
 api("/api/state").then(s => {
   $("#c-all").textContent = s.total;
   $("#sub-count").textContent = s.total;
+  drawDrives(s.drives);
   const box = $("#navgroups");
   s.groups.forEach(g => {
     GROUPNAME[g.id] = g.name;
@@ -73,6 +74,8 @@ function pick(group) {
   $("#empty-sub").lastChild.textContent = isAll
     ? T("개 대상 · 드라이브 전체 훑기") : T("개 대상");
   $("#btn-scan-quick").classList.toggle("hide", !isAll);
+  // 드라이브 고르기는 'PC 전체' 일 때만 의미가 있다.
+  $("#drivebox").classList.toggle("hide", !isAll || DRIVES.length < 2);
   show("empty");
 }
 
@@ -92,6 +95,50 @@ function show(which) {
     $("#" + id).classList.toggle("hide", id !== which));
 }
 
+
+/* 검사할 드라이브 고르기.
+   디스크가 여러 개인 PC 에서 전체 훑기는 오래 걸린다. 어디를 볼지
+   사람이 정할 수 있어야 한다. 하나뿐이면 상자를 아예 숨긴다. */
+let DRIVES = [];
+
+function gb(n) {
+  if (!n) return "";
+  return Math.round(n / 1073741824) + " GB";
+}
+
+function drawDrives(list) {
+  if (!Array.isArray(list)) return;
+  const same = list.length === DRIVES.length &&
+    list.every((d, i) => d.path === DRIVES[i].path);
+  DRIVES = list;
+  const box = $("#drivelist");
+  if (same && box.children.length) return;   // 다시 그리면 체크가 풀린다
+  box.innerHTML = "";
+  list.forEach((d, i) => {
+    const row = document.createElement("label");
+    row.className = "drv";
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.value = d.path; cb.checked = true;
+    const name = document.createElement("span");
+    name.textContent = d.label || d.path;
+    const cap = document.createElement("span");
+    cap.className = "cap";
+    cap.textContent = d.total ? TF("여유 {free} / {total}",
+      { free: gb(d.free), total: gb(d.total) }) : "";
+    row.append(cb, name, cap);
+    box.appendChild(row);
+  });
+  $("#drivebox").classList.toggle("hide", list.length < 2 || !!picked);
+}
+
+function chosenDrives() {
+  const boxes = Array.from($("#drivelist").querySelectorAll("input"));
+  const on = boxes.filter(b => b.checked).map(b => b.value);
+  // 전부 고른 것과 아무것도 안 고른 것은 같다 — 서버가 전체를 본다
+  if (!on.length || on.length === boxes.length) return null;
+  return on;
+}
+
 function startScan(group, deep) {
   rows = []; cursor = 0; filter = null; selected = -1; startedAt = Date.now();
   $("#list").innerHTML = "";
@@ -103,6 +150,10 @@ function startScan(group, deep) {
   show("running");
   const payload = { group, deep };
   if (pickedPath) { payload.path = pickedPath; payload.pick = pickedKind; }
+  if (deep && !group && !pickedPath) {
+    const dv = chosenDrives();
+    if (dv) payload.drives = dv;
+  }
   api("/api/scan", { method: "POST", body: JSON.stringify(payload) })
     .then(() => { clearInterval(timer); timer = setInterval(poll, 350); });
 }

@@ -107,7 +107,8 @@ def _cached_row(path, kind, hit, idx):
     }
 
 
-def run_scan(group=None, deep=False, incremental=False, pick_path="", pick_kind=""):
+def run_scan(group=None, deep=False, incremental=False, pick_path="", pick_kind="",
+             drives=None):
     """백그라운드에서 검사를 돌린다.
 
     pick_path 가 있으면 그 폴더(또는 파일)만 본다 — 사람이 직접 고른 것이다.
@@ -144,7 +145,16 @@ def run_scan(group=None, deep=False, incremental=False, pick_path="", pick_kind=
                 with J.lock:
                     J.note = targets.sweep.last_note
         elif deep and group is None:
-            items = targets.sweep(conf=CONF, on_zone=on_zone, on_progress=on_prog,
+            # 고른 드라이브가 있으면 그것만 훑는다. 비어 있으면 전부.
+            roots = None
+            if drives:
+                roots = [Path(x) for x in drives if Path(x).exists()]
+                # 고른 드라이브가 중간에 빠졌을 수 있다. 빈 목록으로 훑으면
+                # 아무것도 못 찾고 조용히 끝난다 — 그럴 바엔 전체를 본다.
+                if not roots:
+                    roots = None
+            items = targets.sweep(roots=roots, conf=CONF, on_zone=on_zone,
+                                  on_progress=on_prog,
                                   should_stop=lambda: J.stop,
                                   skip_system=not CONF.get("sweep_all", False))
             known = targets.enumerate_targets(CONF)
@@ -271,6 +281,7 @@ class Handler(BaseHTTPRequestHandler):
                 "total": sum(counts.values()),
                 "groups": [{"id": g, "name": _(n)} for g, n, _k in targets.GROUPS],
                 "roots": CONF.get("project_roots", []),
+                "drives": targets.drive_info(),
                 "lang": lang(),
                 "app_version": _appver,
                 "feed_version": fv,
@@ -316,9 +327,12 @@ class Handler(BaseHTTPRequestHandler):
             pknd = body.get("pick") or ""
             if pth and not Path(pth).exists():
                 return self._send(400, {"error": "no such path"})
+            drv = body.get("drives")
+            drv = [str(x) for x in drv] if isinstance(drv, list) else None
             threading.Thread(
                 target=run_scan,
-                args=(g, bool(body.get("deep")), bool(body.get("incremental")), pth, pknd),
+                args=(g, bool(body.get("deep")), bool(body.get("incremental")), pth, pknd,
+                      drv),
                 daemon=True).start()
             return self._send(200, {"started": True})
 
