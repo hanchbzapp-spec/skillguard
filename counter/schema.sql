@@ -28,3 +28,21 @@ CREATE TABLE IF NOT EXISTS seen (
   PRIMARY KEY (day, h)
 );
 CREATE INDEX IF NOT EXISTS ix_seen_day ON seen(day);
+
+-- 홈페이지가 열린 횟수. 어디서 왔는지는 도메인만 남긴다.
+CREATE TABLE IF NOT EXISTS visit (
+  day TEXT NOT NULL,
+  ref TEXT NOT NULL DEFAULT '',   -- 유입 도메인. 전체 주소는 받지 않는다
+  cc  TEXT NOT NULL DEFAULT '',
+  n   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, ref, cc)
+);
+
+-- 그날의 방문자 수(중복 제외). 접속 주소와 브라우저 종류를 '그날' 의 소금과
+-- 함께 해시한 값만 넣는다. 원본은 저장하지 않고, 날이 바뀌면 값이 달라진다.
+CREATE TABLE IF NOT EXISTS vseen (
+  day TEXT NOT NULL,
+  h   TEXT NOT NULL,
+  PRIMARY KEY (day, h)
+);
+CREATE INDEX IF NOT EXISTS ix_vseen_day ON vseen(day);
