@@ -125,6 +125,15 @@ section{padding:62px 0}
 .dlbox .right{margin-left:auto;text-align:right}
 @media(max-width:700px){.dlbox{flex-direction:column;align-items:flex-start}
   .dlbox .right{margin-left:0;text-align:left}}
+.verify{margin-top:22px;padding:18px 20px;border:1px solid var(--line);
+ border-radius:12px;background:var(--soft)}
+.verify h3{margin:0 0 6px;font-size:15px}
+.verify p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+.verify code{display:block;padding:9px 11px;background:#0E1F3C;color:#D6E2F5;
+ border-radius:7px;font-size:12.5px;overflow-x:auto;margin-bottom:9px}
+.verify .hash{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;
+ word-break:break-all;color:var(--body)}
+.verify .small{font-size:12.5px;margin-bottom:0}
 .req{margin-top:26px;border:1px solid var(--line);border-radius:11px;overflow:hidden}
 .req div{display:flex;gap:16px;font-size:13px;padding:11px 18px;border-bottom:1px solid var(--line)}
 .req div:last-child{border-bottom:0}
@@ -291,6 +300,16 @@ code{background:#F1F4F9;border-radius:4px;padding:1px 6px;font-size:12.5px;
       <div><dt>Scope</dt><dd>Whole PC · a folder · a single file</dd></div>
       <div><dt>Threat data</dt><dd>Refreshes once a day while in the tray</dd></div>
     </div>
+
+    <div class="verify">
+      <h3>Check what you downloaded</h3>
+      <p>The build is reproducible — the same source and runtime always produce
+      the same bytes. Confirm your copy is the one published:</p>
+      <code>certutil -hashfile SkillGuard-Portable.zip SHA256</code>
+      <p class="hash">SHA-256 &nbsp;<b>6b6c880454b01df5ccb7e5462e7596bf2af0cf3635680c1222472b1464be9998</b></p>
+      <p class="small">If it does not match, the file is not the one released here. Don't run it.
+      <a href="https://github.com/hanchbzapp-spec/skillguard/blob/main/BUILD.md">How this is built, and what is still unverified</a>.</p>
+    </div>
   </div>
 </section>
 
@@ -310,7 +329,7 @@ const DAY = 86400000;
    A static page has nowhere to write a number, so it posts the click to
    COUNTER instead. Leave it empty and nothing is sent anywhere —
    "send nothing" is the default. See counter/ for a server you can deploy. */
-const COUNTER = "";   // e.g. "https://skillguard.YOUR-SUBDOMAIN.workers.dev/hit"
+const COUNTER = "https://skillguard.hallyu.workers.dev/hit";   // e.g. "https://skillguard.YOUR-SUBDOMAIN.workers.dev/hit"
 
 function countDownload(version) {
   if (!COUNTER) return;

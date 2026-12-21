@@ -1,8 +1,8 @@
 {
- "feed_version": "2026.12.21.5",
- "published": "2026-12-21 10:08",
- "count": 4,
- "feed_sha256": "608e5756c72d29d3d0d63cb73d69793a8290a6662a3447df49d91779f32346c3",
- "app_version": "1.1.0",
- "app_url": "https://skillguard.hanch.tech/dist/SkillGuard-Portable.zip"
+ "feed_version": "2026.12.21.9",
+ "published": "2026-12-21 14:48",
+ "count": 47,
+ "feed_sha256": "811be29dba6880799c9f46792a7cedaed2e452a91b836c8e6067d8362e4600d7",
+ "app_version": "1.2.0",
+ "app_url": "https://github.com/hanchbzapp-spec/skillguard/releases/latest/download/SkillGuard-Portable.zip"
 }

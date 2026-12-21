@@ -46,11 +46,11 @@ wrangler deploy
 Then set the client's feed URL to the worker:
 
 ```sh
-skillguard --feed-url https://skillguard.YOUR-SUBDOMAIN.workers.dev
+skillguard --feed-url https://skillguard.hallyu.workers.dev
 ```
 
 …and on the website, set `COUNTER` in `index.html` to
-`https://skillguard.YOUR-SUBDOMAIN.workers.dev/hit`.
+`https://skillguard.hallyu.workers.dev/hit`.
 
 ## Endpoints
 

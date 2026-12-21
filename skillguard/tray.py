@@ -337,8 +337,10 @@ class TrayApp:
                                        app_url=info.get("app_url", ""),
                                        checked_at=time.strftime("%Y-%m-%d %H:%M")))
                     if info.get("app_newer") and self.ui:
-                        self.ui.notify("SkillGuard — 새 버전이 있습니다",
-                                       f"{info['app_version']} — 사이트에서 직접 받으세요.")
+                        self.ui.notify(
+                            "SkillGuard — 새 버전이 있습니다",
+                            f"{info['app_version']} — 지금 폴더를 통째로 지우고 새로 푸세요. "
+                            "덮어쓰면 변조되거나 끼어든 파일이 남을 수 있습니다.")
                 except Exception as exc:
                     store.log(f"위험 정보 확인 실패 — {exc!r}")
             for _i in range(24 * 60):        # 24시간. 1분씩 끊어 종료에 바로 반응한다

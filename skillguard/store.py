@@ -20,7 +20,7 @@ DEFAULT_CONF = {
     # 위험 정보를 받아올 주소. 비워 두면 확인하지 않는다.
     # 배포하는 쪽에서 정한다 — skillguard --feed-url https://... 또는 설정 파일.
     # 데이터만 받는다. 프로그램 코드는 절대 자동으로 받지 않는다.
-    "feed_url": "",
+    "feed_url": "https://skillguard.hallyu.workers.dev",
     # 업데이트를 확인할 때 프로그램 버전을 같이 보낼지. 끄면 아무 표시도 안 간다.
     "telemetry": True,
     # 돌고 있는 PC 수를 세기 위한 설치 식별자. 끄면 버전만 가고 사람 수는 안 세어진다.

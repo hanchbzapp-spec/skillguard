@@ -404,7 +404,7 @@ function showUpdate(u) {
   if (!has || sessionStorage.getItem("sg-upd-closed") === u.latest) {
     bar.classList.add("hide");
   } else {
-    $("#upd-text").textContent = TF("새 버전 {ver} 이(가) 있습니다. 프로그램은 자동으로 받지 않습니다.", { ver: u.latest });
+    $("#upd-text").textContent = TF("새 버전 {ver} 이(가) 있습니다. 지금 폴더를 통째로 지우고 새로 푸세요 — 덮어쓰면 변조되거나 끼어든 파일이 남을 수 있습니다.", { ver: u.latest });
     const a = $("#upd-link");
     if (u.url) { a.href = u.url; a.classList.remove("hide"); }
     else { a.classList.add("hide"); }

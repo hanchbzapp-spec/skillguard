@@ -150,8 +150,8 @@ const PATTERNS = {
   "새 버전 {ver} 있음": "Version {ver} available",
   "새 버전 {ver} 있음 · {at} 확인": "Version {ver} available · checked {at}",
   "최신입니다 · {at} 확인": "Up to date · checked {at}",
-  "새 버전 {ver} 이(가) 있습니다. 프로그램은 자동으로 받지 않습니다.":
-    "Version {ver} is available. The program is never downloaded automatically.",
+  "새 버전 {ver} 이(가) 있습니다. 지금 폴더를 통째로 지우고 새로 푸세요 — 덮어쓰면 변조되거나 끼어든 파일이 남을 수 있습니다.":
+    "Version {ver} is available. Delete this whole folder and unzip the new one — extracting over the old one can leave altered or added files behind.",
   "{name} 을(를) 격리 폴더로 옮깁니다.\n삭제하지 않습니다.\n\n계속할까요?":
     "Move {name} to the quarantine folder?\nNothing is deleted.\n\nContinue?",
   "위험도": "Risk",

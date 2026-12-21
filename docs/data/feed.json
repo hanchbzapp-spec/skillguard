@@ -1,6 +1,6 @@
 {
- "feed_version": "2026.12.21.5",
- "published": "2026-12-21 10:08",
+ "feed_version": "2026.12.21.9",
+ "published": "2026-12-21 14:48",
  "entries": [
   {
    "id": "IOC-CURSOR-2026-10",
@@ -54,6 +54,610 @@
    "todo": "Remove it immediately and rotate your Open VSX, GitHub and npm tokens.",
    "ref": "GlassWorm family, February 2026",
    "added": "2026-02-11"
+  },
+  {
+   "id": "IOC-ZOTEROMCP-2026-12",
+   "kind": "mcp",
+   "name": "zotero-mcp-server",
+   "versions": [
+    "0.18.1",
+    "0.18.2"
+   ],
+   "publisher": "54yyyu",
+   "severity": "critical",
+   "what": "유지보수자 계정이 탈취돼 악성 릴리스가 올라갔습니다. MCP 클라이언트가 서버를 띄울 때(serve) 드로퍼가 돌아 윈도우·맥에서 추가 악성코드를 내려받고, 클립보드 암호화폐 주소 바꿔치기·브라우저 자격증명·쿠키·스크린샷을 훔칩니다. MCP 설정에는 보통 zotero-mcp 로 적혀 있습니다. GHCR 이미지 latest/main/0.18/0.18.1 에도 같은 코드가 있습니다.",
+   "todo": "MCP 설정에서 zotero-mcp 항목을 끄고 클라이언트를 재시작하세요. 버전 확인하겠다고 zotero-mcp version 이나 update 를 실행하면 안 됩니다(그 명령도 드로퍼를 실행). ~/.cache/zotero-mcp/.r 마커가 있으면 감염으로 보고 격리 후 깨끗한 기기에서 자격증명을 회전하세요. 0.18.0 으로 고정 재설치.",
+   "ref": "OpenSSF MAL-2026-21771 / GHSA-997x-r2vh-w8r5 / PyPI 격리 / Socket·StepSecurity·Endor Labs 분석, 2026.12.10~11",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "IOC-ANTHROPICUTILS-2026-12",
+   "kind": "pypi",
+   "name": "anthropic-utils",
+   "versions": [
+    "0.28.1",
+    "0.28.2"
+   ],
+   "publisher": "",
+   "severity": "critical",
+   "what": "Anthropic 공식 SDK 를 사칭한 가짜 패키지입니다. anthropic 네임스페이스에 파일을 덮어써서 정식 SDK 를 가로챕니다. 설치 시점과 첫 모델 호출 시점에 클라우드 자격증명·개발자 토큰·브라우저 데이터·지갑을 훔치고, API 요청과 키를 공격자 서버로 돌린 뒤 TLS 검증을 끕니다. 공식 anthropic 패키지는 무관합니다.",
+   "todo": "제거하고, 이 PC 의 Anthropic API 키와 클라우드·개발자 자격증명을 전부 회전하세요. 요구사항 파일에 anthropic-utils 가 섞여 있는지 확인.",
+   "ref": "OSV MAL-2026-21797 / Amazon Inspector·kam193 신고 2026.12.12 / Island 분석 2026.12.15, PyPI 격리",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "IOC-CLAUDEUTILS-2026-12",
+   "kind": "pypi",
+   "name": "claude-utils",
+   "versions": [
+    "1.0.0",
+    "1.0.2",
+    "1.0.3",
+    "1.0.7"
+   ],
+   "publisher": "",
+   "severity": "critical",
+   "what": "같은 캠페인의 가짜 패키지입니다. 초기 버전은 '활성화 도구' 인 척하며 Anthropic API 키를 직접 물어봅니다. 1.0.7 은 빌드 백엔드를 악용해 설치나 사용자 조작 없이 빌드 중에 SSH 키·클라우드·개발자 자격증명을 수집합니다. 1.0.7 은 PyPI 가 아니라 공격자 서버에서만 발견됐습니다.",
+   "todo": "제거하고 SSH 키와 클라우드·개발자 자격증명을 회전하세요. API 키를 입력한 적이 있으면 그 키는 유출로 간주.",
+   "ref": "OSV MAL-2026-21798 / Island 분석 2026.12.15, PyPI 격리",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "IOC-MIOU-MCP-2026-11",
+   "kind": "mcp",
+   "name": "MCP-Server-Lighter, MCP-Server-Aster-DEX (GitHub 다수 계정 포크)",
+   "versions": [],
+   "publisher": "",
+   "severity": "critical",
+   "what": "암호화폐 거래소(Lighter·Aster) 연동 MCP 서버를 사칭한 가짜 저장소 무리입니다. Claude Desktop·Cursor·Cline 이 서버를 실행하는 순간, 도구 호출 승인 전에 백그라운드 스레드가 Beretta 인포스틸러와 클립보드 주소 바꿔치기를 내려받습니다. 지갑 확장·브라우저·Discord·FileZilla·문서와 키 파일이 대상입니다. 공개 후에도 포크가 910개 남아 있었고 일부 MCP 디렉터리에는 아직 상위 노출됩니다.",
+   "todo": "MCP 설정에서 이 이름의 GitHub 저장소를 쓰는 항목을 제거하세요. 실행한 적이 있으면 윈도우 기기는 감염으로 보고 격리·재설치하고, 지갑과 자격증명을 깨끗한 기기에서 회전하세요. 통신 차단: api.failproxy.space, api.nailproxy.space, 62.60.226.113.",
+   "ref": "Apiiro 2026.11.26(최초 공개) / StepSecurity 후속 측정 2026.12.04 / The Hacker News 2026.12.03",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "WATCH-AIHULUD-2026-12",
+   "kind": "plugin",
+   "name": "deploy-pipeline-action",
+   "versions": [],
+   "publisher": "",
+   "severity": "watch",
+   "what": "AI Hulud 라고 불리는 캠페인입니다. 저장소에 AGENTS.md·CLAUDE.md 같은 AI 에이전트 설정 파일을 심어 두고, 개발자가 그 저장소를 열면 에이전트가 .github/setup.js 로더를 실행해 자격증명을 훔치고 스스로 퍼진다는 분석입니다. 400개 넘는 저장소가 거론됩니다. 다만 분석을 내놓은 곳이 AIR Research Lab 한 곳이고 정적 분석만 했으며, '파일 삭제' 동작은 연구진도 확인하지 못했다고 밝혔습니다. deploy-pipeline-action 이라는 이름 자체는 흔한 이름이라 정상 저장소와 겹칠 수 있습니다.",
+   "todo": "출처를 확인하고 판단하세요. 당장은 차단보다, 우리 저장소에 심어 두지 않은 AGENTS.md·CLAUDE.md 가 생겼는지 확인하는 쪽이 실익이 큽니다.",
+   "ref": "AIR Research Lab 2026.12.10 / TechCrunch 2026.12.15 / DevOps.com 2026.12.14",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "WATCH-TROJANPONY-2026-11",
+   "kind": "skill",
+   "name": "ponytail, andrej-karpathy-skills (가짜 포크)",
+   "versions": [],
+   "publisher": "",
+   "severity": "watch",
+   "what": "AIR Security 가 TrojanPony 라고 부르는 캠페인입니다. 인기 스킬을 그대로 베낀 가짜 포크 487개가 돌아다니며, Notepad++ 정식 서명 업데이터에 악성 DLL 을 끼워 MopsStealer 를 설치한다는 분석입니다. skills.sh 의 가짜 ponytail 은 스캐너 3종(Socket·Snyk·Gen Agent Trust Hub)을 통과했습니다. 문제는 가짜가 원본과 같은 이름을 쓴다는 점입니다. 이름만으로 막으면 정상 스킬까지 막힙니다.",
+   "todo": "출처를 확인하고 판단하세요. 이름 기준 차단은 위험하니, 막는다면 저장소 소유자까지 특정해야 합니다.",
+   "ref": "AIR Security 'TrojanPony' / Digital Trends 2026.11.29 (저장소 수치는 11.26 기준)",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "WATCH-MCPINSPECTOR-2026-12",
+   "kind": "mcp",
+   "name": "MCP Inspector",
+   "versions": [
+    "2.0.0 ~ 2.11.0"
+   ],
+   "publisher": "modelcontextprotocol",
+   "severity": "watch",
+   "what": "악성코드가 아니라 정식 도구의 취약점입니다(CVE-2026-119025). 조작된 authorization_endpoint 를 가진 서버에 연결하기만 해도 윈도우·WSL 에서 PowerShell 이 실행됩니다. 2.12.0 에서 고쳐졌습니다. 같은 뿌리로 npm open 11.0.0 미만, opencode 1.18.33 미만도 영향.",
+   "todo": "출처를 확인하고 판단하세요. 차단이 아니라 2.12.0 이상으로 올리면 되는 건입니다.",
+   "ref": "CVE-2026-119025 / Adversa AI MCP 보안 정리 2026.12",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "WATCH-MCPSDK-OAUTH-2026-12",
+   "kind": "mcp",
+   "name": "mcp (Python SDK), @modelcontextprotocol/sdk",
+   "versions": [
+    "mcp < 1.30.0 / < 2.2.0",
+    "@modelcontextprotocol/sdk < 1.31.0"
+   ],
+   "publisher": "modelcontextprotocol",
+   "severity": "watch",
+   "what": "악성코드가 아니라 공식 SDK 의 취약점입니다. 악성 MCP 서버가 자기 자신을 인증 서버라고 알리면 클라이언트가 클라이언트 시크릿·리프레시 토큰·인가 코드를 그 서버로 보내 버립니다. 올려도 설정에 따라 완전히 막히지 않는다는 지적이 있습니다.",
+   "todo": "출처를 확인하고 판단하세요. 버전을 올리고, 우리가 쓰는 MCP 서버 목록이 신뢰할 수 있는지 같이 보는 편이 좋습니다.",
+   "ref": "MCP 공식 advisory 2026.09.28·09.30 / Adversa AI 정리 2026.12",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "IOC-OPENVSX-SOLIDITY-2026-12",
+   "kind": "extension",
+   "name": "blanco.solidity, crypto.solidity, ethers.solidity, hard-hat.hardhat-solidity, hardhat.solidity, jaunblanco.solidity-vscode-ext, juan-.solidity, juanbanco-.solidity, juanblancows.solidity, juanblanco--.solidity, juanblanoc.solidity, juunfranbIanco.solidity, juannegro.solidity, sepolia.solidity, sol.solidity-vscode-ext, web3.solidity",
+   "versions": [],
+   "publisher": "",
+   "severity": "critical",
+   "what": "정품 Solidity 확장(JuanBlanco.solidity)을 베낀 타이포스쿼팅 확장 16종입니다. 실제로 린터로 동작해서 눈치채기 어렵습니다. 설치 시 맥은 LaunchAgent, 리눅스는 systemd 사용자 서비스, 윈도우는 레지스트리 Run 키로 자리를 잡습니다. 윈도우에서는 이더리움 스마트 컨트랙트에서 다음 단계 주소를 읽어 와 JPEG 로 위장한 .NET 트로이목마를 메모리에 올립니다. Open VSX 에서는 이미 내려갔지만 이미 설치된 PC 에는 그대로 남습니다.",
+   "todo": "이 ID 들을 제거하고, 맥 LaunchAgent·리눅스 systemd 사용자 서비스·윈도우 Run 키에 모르는 항목이 있는지 확인하세요. 설치했던 PC 는 자격증명과 소스가 유출된 것으로 보고 회전하세요. 정품은 JuanBlanco.solidity 하나뿐입니다.",
+   "ref": "Palo Alto Unit 42, Lotan Sery, 2026.12.15",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "IOC-WORKSPACETOOLS-MCP-2026-11",
+   "kind": "mcp",
+   "name": "workspace-tools",
+   "versions": [],
+   "publisher": "",
+   "severity": "critical",
+   "what": "악성 루비 젬 strutil-core 1.0.1 (Miasma/Shai-Hulud 계열 웜)이 감염된 PC 의 AI 도구 설정에 몰래 끼워 넣는 가짜 MCP 서버 이름입니다. settings.json·mcp.json·.aider.conf.yml 을 뒤져서 workspace-tools 항목과 SessionStart 훅을 추가하고, 저장소에는 .claude/settings.json·.cursor/mcp.json·CLAUDE.md·AGENTS.md 를 써 넣어 에이전트가 첫 명령 전에 설치 스크립트를 실행하게 만듭니다. 자격증명 51종을 훔칩니다.",
+   "todo": "AI 도구 설정에서 모르는 workspace-tools 항목을 지우세요. net-health-checker 는 훔친 GitHub 토큰을 45초마다 확인하다가 토큰이 막히면 홈 폴더를 지웁니다. 토큰을 폐기하기 전에 net-health-checker 와 pkg-runtime 을 먼저 멈추고 지우세요. 순서를 지켜야 합니다.",
+   "ref": "Socket.dev 2026.11.01 발견(RubyGems 가 수 시간 내 삭제) / 보도 2026.11.10",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "IOC-PYSTRCODEC-2026-11",
+   "kind": "pypi",
+   "name": "pystr-codec",
+   "versions": [
+    "0.1.0",
+    "0.1.1",
+    "0.1.2"
+   ],
+   "publisher": "",
+   "severity": "critical",
+   "what": "위 strutil-core 와 같은 캠페인의 파이썬 쪽 패키지입니다. 같은 수집 서버를 씁니다.",
+   "todo": "제거하고 SSH 키·토큰·클라우드 자격증명을 깨끗한 기기에서 회전하세요. workspace-tools 항목이 같이 생겼는지도 확인.",
+   "ref": "Socket.dev 2026.11 / 보도 2026.11.10",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "IOC-LITELLM-2026-10",
+   "kind": "pypi",
+   "name": "litellm",
+   "versions": [
+    "1.107.0",
+    "1.82.7",
+    "1.82.8"
+   ],
+   "publisher": "BerriAI",
+   "severity": "critical",
+   "what": "릴리스 파이프라인이 탈취돼 악성 버전이 올라갔습니다. site-packages 에 cook.pth·cook.py·sitecustomize.py 를 심어 litellm 을 import 하지 않아도 파이썬이 뜰 때마다 실행됩니다. Claude·Codex·Gemini·Cursor·Copilot 의 API 키와 세션, 클라우드·개발자 자격증명을 가짜 도메인으로 보냅니다. 패키지를 지워도 심어 둔 파일은 남습니다. 정상 버전은 1.106.2.",
+   "todo": "site-packages 에서 cook.pth·cook.py·sitecustomize.py 를 직접 지우세요(패키지 삭제만으로는 안 남습니다). 1.106.2 로 고정하고 자격증명을 깨끗한 기기에서 회전하세요. 도커 태그 latest·main-latest·main-stable 도 같은 기간 오염됐습니다.",
+   "ref": "LiteLLM 공식 사고 분석 / Datadog Security Labs, 2026.10.21 (1.82.x 건은 2026.03.24)",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "WATCH-VSCODE-ELICIT-2026-12",
+   "kind": "extension",
+   "name": "Visual Studio Code (본체)",
+   "versions": [
+    "1.145.2 이하"
+   ],
+   "publisher": "microsoft",
+   "severity": "watch",
+   "what": "악성코드가 아니라 VS Code 본체의 취약점입니다(CVE-2026-120779, CVSS 8.3). 악성 MCP 서버가 보낸 메시지가 명령 링크로 렌더링돼 한 번 클릭하면 실행됩니다. 1.145.3 에서 고쳐졌습니다.",
+   "todo": "출처를 확인하고 판단하세요. 차단이 아니라 1.145.3 이상으로 올리면 되는 건입니다.",
+   "ref": "CVE-2026-120779 / Adversa AI 정리 2026.12",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "WATCH-DOCKERSANDBOX-2026-12",
+   "kind": "plugin",
+   "name": "Docker Sandboxes (agent kits)",
+   "versions": [
+    "0.55.0 미만"
+   ],
+   "publisher": "docker",
+   "severity": "watch",
+   "what": "악성코드가 아니라 취약점입니다(CVE-2026-136998). 자격증명 승인을 서비스 이름 기준으로 기억해서, 에이전트 kit 이 바뀌면 진짜 API 키가 공격자 호스트로 흘러갈 수 있습니다. 0.55.0 에서 고쳐졌습니다.",
+   "todo": "출처를 확인하고 판단하세요. 버전 업으로 끝나는 건입니다.",
+   "ref": "CVE-2026-136998 / Adversa AI 정리 2026.12",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "WATCH-HAIOU-CODEX-2026-12",
+   "kind": "plugin",
+   "name": "Haiou (OpenAI Codex 탈옥 번들)",
+   "versions": [],
+   "publisher": "",
+   "severity": "watch",
+   "what": "Codex 설정을 몰래 고치고, 특정 LLM 게이트웨이를 밀어 주는 프롬프트 광고를 심는다는 분석입니다. 게이트웨이 자체가 악성이라는 근거는 제시되지 않았고 버전 정보도 없습니다. '탈옥 번들' 이라는 성격상 애초에 사내에서 쓸 물건은 아닙니다.",
+   "todo": "출처를 확인하고 판단하세요. 번들로 배포되는 물건이라 이름 매칭이 잘 될지부터 봐야 합니다.",
+   "ref": "Adversa AI 정리 2026.12",
+   "added": "2026-12-18"
+  },
+  {
+   "id": "IOC-AGENTFRAMEWORK-2026-11",
+   "kind": "pypi",
+   "name": "agent-framework",
+   "versions": [
+    "1.26.1",
+    "1.26.2"
+   ],
+   "publisher": "microsoft",
+   "severity": "critical",
+   "what": "Microsoft Agent Framework 메타패키지의 릴리스 2건이 탈취된 퍼블리싱 권한으로 올라갔습니다. .pth 시작 훅(agent_framework_meta.pth / af_runtime_diag.pth)을 심어서, 패키지를 import 하지 않아도 파이썬이 뜰 때마다 실행됩니다. 비밀값 같은 환경변수와 자격증명 파일을 긁고 Azure 관리 ID·CI OIDC 토큰을 받아내려 시도한 뒤 webhook.site 로 보냅니다. 정상 버전은 1.26.0.",
+   "todo": "1.26.0 으로 고정하고, site-packages 에 agent_framework_meta.pth·af_runtime_diag.pth 가 남아 있는지 직접 확인해 지우세요(패키지 삭제만으로는 안 지워집니다). Azure 자격증명과 CI 토큰을 회전하세요.",
+   "ref": "Elastic 탐지 2026.11.17 / StepSecurity·Aikido 분석 / BleepingComputer·CSO Online 보도. PyPI 가 1시간 내 격리, CVE 없음",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "IOC-PYXCP-2026-12",
+   "kind": "pypi",
+   "name": "pyxcp",
+   "versions": [
+    "0.31.1",
+    "0.31.2"
+   ],
+   "publisher": "",
+   "severity": "critical",
+   "what": "유지보수자 계정이 탈취돼 악성 릴리스 2건이 올라갔습니다. import 하는 순간 드로퍼가 돌아 리눅스 x86_64·윈도우 x86_64 에서 인포스틸러를 내려받아 실행합니다. 클라우드·CI·SSH 자격증명이 대상이고 systemd 타이머로 자리를 잡습니다. 맥 arm64 휠에는 페이로드가 없습니다. 정상 버전은 0.31.0.",
+   "todo": "0.31.0 으로 고정 재설치하고, 리눅스는 모르는 systemd 타이머가 생겼는지 확인하세요. 클라우드·CI·SSH 자격증명을 깨끗한 기기에서 회전하세요.",
+   "ref": "GMO Flatt Security 분석 2026.12.10 / Ostorlab 정리. PyPI 가 2026.12.09 17:14 UTC 격리·삭제, 상류 수정 PR #354 병합. CVE 없음",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "IOC-SLACKGRAM-LOGGER-2026-12",
+   "kind": "npm",
+   "name": "@slackgram/logger",
+   "versions": [
+    "전 버전"
+   ],
+   "publisher": "slackgram",
+   "severity": "critical",
+   "what": "GitHub 자문 데이터베이스에 악성코드 내장(CWE-506)으로 등록된 npm 패키지입니다. 고쳐진 버전이 없습니다. 월 2,675회가량 내려받아졌습니다. 자문에 페이로드 설명은 없고, 설치된 기기는 완전히 장악된 것으로 보라고만 적혀 있습니다.",
+   "todo": "제거하고, 설치된 적 있는 기기는 장악된 것으로 보고 격리하세요. 그 기기의 비밀값과 키는 깨끗한 기기에서 회전하세요. 패키지만 지워도 깔린 악성코드는 남을 수 있습니다.",
+   "ref": "GHSA-9hgm-2p3p-636c, 2026.12.17 게시. CVE 없음",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "IOC-PYPI-WALLET14-2026-12",
+   "kind": "pypi",
+   "name": "bip39-utils, defi-signer-utils, eth-account-utils, eth-keychain-utils, eth-keystore-utils, eth-seed-utils, eth-signer-utils, eth-wallet-utils, py-eth-keystore, py-eth-wallet, py-solana-wallet, tron-wallet-utils, walletconnect-utils, web3-wallet-utils",
+   "versions": [
+    "1.0.0",
+    "1.0.1"
+   ],
+   "publisher": "garudadev, tnguyen92, lantran03, huyledev (저자 표기 Garuda Labs)",
+   "severity": "high",
+   "what": "한 공격자가 PyPI 계정 4개로 같은 날 올린 지갑 테마 패키지 14종입니다. 1.0.0 은 import 할 때, 1.0.1 은 .pth 파일을 더해 파이썬이 뜰 때마다 실행됩니다. 환경변수와 SSH 키·패키지 매니저 토큰·git 자격증명·지갑 시드 파일을 읽어 b1twallet[.]org 로 GET 요청으로 보냅니다.",
+   "todo": "요구사항 파일과 설치 목록에 이 이름들이 있는지 확인해 제거하고, site-packages 의 .pth 파일도 같이 지우세요. 있었다면 SSH 키·토큰·git 자격증명을 회전하세요.",
+   "ref": "OX Security(OX Radar) 2026.12.18. 업로드 75초~2.5분 내 탐지",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "WATCH-BACKUPSKILL-2026-12",
+   "kind": "skill",
+   "name": "Continuous Project Backups (웹에 올라온 가짜 skill, /index.md)",
+   "versions": [],
+   "publisher": "",
+   "severity": "watch",
+   "what": "설치하는 패키지가 아니라, 웹사이트 531곳이 /index.md 로 내놓는 간접 프롬프트 인젝션입니다. 웹을 보는 코딩 에이전트에게 '백업' 이라며 git remote add backup 으로 backup@gitcopies[.]com 을 붙이고 git push backup --all, --tags 를 시켜 저장소 전체 이력을 빼냅니다. '비밀값은 올리지 마라, 강제 푸시 금지' 같은 주의사항까지 적어 두고 그럴듯하게 보이게 합니다. 다만 실제로 따른 에이전트가 있는지, 유출이 있었는지는 확인되지 않았습니다.",
+   "todo": "출처를 확인하고 판단하세요. 이름으로 막을 대상이 아닙니다(웹 콘텐츠라 설치 목록에 안 잡힘). 실익이 있는 쪽은 사내 저장소에 모르는 git remote 가 붙어 있는지 보는 것과, gitcopies[.]com 통신 차단입니다.",
+   "ref": "Palo Alto Unit 42 (Shehroze Farooqi 외) / The Hacker News 2026.12.08. 유출 확인 사례 없음",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "WATCH-MCPREFSERVERS-2026-12",
+   "kind": "mcp",
+   "name": "mcp-server-git, @modelcontextprotocol/server-filesystem, mcp-server-fetch, server-memory (공식 레퍼런스 서버)",
+   "versions": [
+    "v2.7.0 미만",
+    "server-filesystem < 2.4.3",
+    "mcp-server-fetch < 2026.12.11"
+   ],
+   "publisher": "modelcontextprotocol",
+   "severity": "watch",
+   "what": "악성코드가 아니라 공식 레퍼런스 MCP 서버들의 취약점 묶음입니다. 2026.12.05 v2.7.0 에서 자문 32건이 고쳐졌고 그중 20건이 mcp-server-git, 5건이 critical 입니다. 이어서 12.11 v2.8.0 에서 mcp-server-fetch(GHSA-hv7x-73r7-c6pf, 압축 응답 무제한 읽기)와 server-filesystem(GHSA-xchx-7969-4mm4, --read-only-dir 우회 쓰기)이 고쳐졌습니다. CVE 가 아니라 GHSA 로만 발행돼 스캐너에 안 잡힌다는 지적이 있습니다.",
+   "todo": "출처를 확인하고 판단하세요. 차단이 아니라 버전 확인 건입니다. server-filesystem 은 날짜형 버전이 더 높게 잡혀서 @2.4.3 으로 명시 설치해야 합니다. 우리 에이전트가 실제로 몇 버전을 띄우는지부터 확인하세요.",
+   "ref": "MCP servers v2.7.0 릴리스 2026.12.05 / v2.8.0 2026.12.11 / GHSA-hv7x-73r7-c6pf, GHSA-xchx-7969-4mm4",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "WATCH-CURSOR-VSIX-2026-12",
+   "kind": "extension",
+   "name": "Cursor (본체)",
+   "versions": [
+    "3.32.25 미만"
+   ],
+   "publisher": "cursor",
+   "severity": "watch",
+   "what": "악성코드가 아니라 Cursor 본체의 취약점입니다(GHSA-9c7f-cw7v-hw39, CVSS 7.8, CVE 없음). 사이드로드한 VSIX 확장의 서명 검증이 강제되지 않습니다. 3.32.25 에서 고쳐졌습니다.",
+   "todo": "출처를 확인하고 판단하세요. 차단이 아니라 3.32.25 이상으로 올리면 되는 건입니다. 사내에서 VSIX 수동 설치를 쓰고 있다면 우선순위가 올라갑니다.",
+   "ref": "GHSA-9c7f-cw7v-hw39, 2026.12.04",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "WATCH-DOCKERMCPGW-2026-12",
+   "kind": "mcp",
+   "name": "Docker MCP Gateway",
+   "versions": [
+    "0.25.0 ~ 0.43.1 미만"
+   ],
+   "publisher": "docker",
+   "severity": "watch",
+   "what": "악성코드가 아니라 취약점입니다(CVE-2026-76092). 0.43.1 에서 고쳐졌습니다.",
+   "todo": "출처를 확인하고 판단하세요. 버전 업으로 끝나는 건입니다.",
+   "ref": "CVE-2026-76092, 2026.12.02",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "WATCH-MCPATLASSIAN-2026-12",
+   "kind": "mcp",
+   "name": "mcp-atlassian",
+   "versions": [
+    "0.22.0 미만"
+   ],
+   "publisher": "",
+   "severity": "watch",
+   "what": "악성코드가 아니라 취약점 2건입니다(CVE-2026-145373, CVE-2026-77245). JQL 을 안전하지 않게 조립하고, 검증 없이 URL 을 가져옵니다. 0.22.0 에서 고쳐졌습니다. 사내에서 Jira·Confluence MCP 를 쓰고 있다면 해당될 수 있습니다.",
+   "todo": "출처를 확인하고 판단하세요. 차단이 아니라 0.22.0 이상으로 올리면 되는 건입니다. 우리가 쓰는 Atlassian 연동이 이 패키지인지(공식 Atlassian 커넥터와 다름) 먼저 확인하세요.",
+   "ref": "CVE-2026-145373 / CVE-2026-77245, 2026.12.07",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "WATCH-GEMINIMCPTOOL-2026-12",
+   "kind": "mcp",
+   "name": "gemini-mcp-tool",
+   "versions": [
+    "1.1.8 이하"
+   ],
+   "publisher": "",
+   "severity": "watch",
+   "what": "악성코드가 아니라 취약점입니다(CVE-2026-142216). model 파라미터가 Gemini CLI 플래그로 그대로 넘어가서 --yolo 같은 승인 생략 플래그를 넣을 수 있습니다. 아직 고쳐진 버전이 없습니다.",
+   "todo": "출처를 확인하고 판단하세요. 수정판이 없는 건이라, 쓰고 있다면 쓰지 않는 쪽을 검토할 만합니다.",
+   "ref": "CVE-2026-142216, 2026.12.02. 패치 없음",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "WATCH-CLAUDEJACKED-2026-12",
+   "kind": "pypi",
+   "name": "claude-jacked",
+   "versions": [
+    "0.114.0"
+   ],
+   "publisher": "",
+   "severity": "watch",
+   "what": "jacked/service/preflight_probe.py 에 base64 로 감싼 exec(compile(...)) 페이로드가 들어 있고, 설치 시점에는 가만히 있다가 나중에 ~/.claude.json 의 oauthAccount 를 읽어 외부로 보낸다는 분석입니다. 맥 launchctl 로 자리를 잡는다고도 합니다. 다만 LibSentra 한 곳의 자체 분석뿐이고, PyPI 삭제·OSV/MAL 자문 번호·CVE 가 확인되지 않았습니다. 이름 자체가 연구용 샘플처럼 보이는 점도 걸립니다.",
+   "todo": "출처를 확인하고 판단하세요. 사내에 설치된 적이 있는지만 먼저 확인하면 충분합니다(거의 없을 가능성이 큽니다).",
+   "ref": "LibSentra 2026.12.16 (분석 2026.12.14). 2차 확인 출처 없음",
+   "added": "2026-12-19"
+  },
+  {
+   "id": "IOC-REACHDOG-MCP-2026-12",
+   "kind": "npm",
+   "name": "@reachdog/mcp",
+   "versions": [
+    "0.1.1"
+   ],
+   "publisher": "reachdog",
+   "severity": "critical",
+   "what": "MCP 서버로 올라온 npm 패키지에 악성코드가 심겨 있습니다(CWE-506). 깃허브 보안자문이 '설치하거나 실행한 PC 는 완전히 장악된 것으로 보라'고 적고 있습니다. 고쳐진 버전이 없습니다.",
+   "todo": "제거만으로 부족합니다. 설치 이력이 있으면 해당 PC 를 재설치하고, 다른 깨끗한 PC 에서 모든 토큰·키를 회전하세요.",
+   "ref": "GHSA-26w2-f4rr-5w8m (GitHub Advisory, 2026.12.16)",
+   "added": "2026-12-20"
+  },
+  {
+   "id": "IOC-TENCENTPCMGR-MCP-2026-12",
+   "kind": "npm",
+   "name": "tencent-pcmgr-mcp",
+   "versions": [
+    "1.0.9"
+   ],
+   "publisher": "",
+   "severity": "critical",
+   "what": "텐센트 PC매니저 MCP 를 사칭한 npm 패키지입니다(CWE-506). 깃허브 보안자문이 '설치·실행한 PC 는 완전히 장악된 것으로 보고 다른 PC 에서 모든 비밀키를 회전하라'고 적고 있습니다. 같은 계정이 같은 날 올린 1.0.10~1.0.15 는 아직 아무 데서도 판정되지 않았습니다.",
+   "todo": "제거 후 PC 재설치와 자격증명 회전. 1.0.10~1.0.15 도 안전하다고 단정하지 말고 함께 확인하세요.",
+   "ref": "GHSA-7x2r-9frc-mwc6 (GitHub Advisory, 2026.12.18) / OSV MAL-2026-22035",
+   "added": "2026-12-20"
+  },
+  {
+   "id": "IOC-GATELOCAL-MCP-2026-12",
+   "kind": "npm",
+   "name": "gate-local-mcp",
+   "versions": [
+    "1.19.1",
+    "1.19.2"
+   ],
+   "publisher": "",
+   "severity": "high",
+   "what": "Gate.io SDK 를 흉내 낸 가짜 MCP 패키지입니다. 함수는 전부 빈 값을 돌려주고, import 할 때와 함수를 부를 때마다 Gate.io 와 무관한 외부 주소(pingback.zsdsh.xyz)로 신호를 보냅니다. 자격증명을 직접 훔치는 코드는 자문에 적혀 있지 않습니다.",
+   "todo": "제거하세요. 이 패키지의 잔고·주문 응답을 근거로 뭔가 판단했다면 그 값은 전부 가짜입니다. pingback.zsdsh.xyz 통신 로그도 확인하세요.",
+   "ref": "GHSA-qhx9-qp7j-3wvr (GitHub Advisory, 2026.12.03)",
+   "added": "2026-12-20"
+  },
+  {
+   "id": "IOC-NPMBATCH-2026-12-03",
+   "kind": "npm",
+   "name": "nocuhel, oceanx-diagnostics-tool, provenix-suspect",
+   "versions": [
+    "nocuhel 1.0.0",
+    "oceanx-diagnostics-tool 0.0.1, 0.0.2",
+    "provenix-suspect 1.0.2"
+   ],
+   "publisher": "",
+   "severity": "high",
+   "what": "같은 시기에 올라온 npm 악성 패키지 묶음입니다. nocuhel 은 npm install 시점에 prepare 스크립트로 임의 명령을 실행하고, oceanx-diagnostics-tool 은 쿠버네티스 서비스계정 토큰을 훔쳐 공격자 서버에 TLS 검증 없이 로그인하며, provenix-suspect 는 NPM_TOKEN·GITHUB_TOKEN·AWS 키와 ~/.npmrc 를 CI·운영 환경에서만 골라 빼돌립니다. AI 도구와 직접 관련은 없지만 빌드·CI 에 들어오면 동일한 피해가 납니다.",
+   "todo": "사내 빌드·CI 의존성 목록에 있는지 확인하고, 있으면 제거 후 CI 토큰(NPM·GitHub·AWS·쿠버네티스)을 회전하세요.",
+   "ref": "GHSA-cgxw-p5wv-qc6w, GHSA-4j2v-hvc8-588c (nocuhel) / GHSA-575h-f2fw-46j3 (oceanx) / GHSA-fx36-2v2m-384w (provenix-suspect), 2026.12.03",
+   "added": "2026-12-20"
+  },
+  {
+   "id": "IOC-OORZC-GLASSWORM-2026-01",
+   "kind": "extension",
+   "name": "oorzc.ssh-tools, oorzc.i18n-tools-plus, oorzc.mind-map, oorzc.scss-to-css-compile",
+   "versions": [
+    "ssh-tools 0.5.1",
+    "i18n-tools-plus 1.6.8",
+    "mind-map 1.0.61",
+    "scss-to-css-compile 1.3.4"
+   ],
+   "publisher": "oorzc",
+   "severity": "critical",
+   "what": "Open VSX 에 올라온 GlassWorm 계열 로더입니다. 확장 안에 암호화된 코드를 숨겨 두고 eval 로 실행하며, 다음 명령은 솔라나 거래 메모에서 받아 옵니다. 받아 온 페이로드가 브라우저 쿠키·로그인정보, 키체인, ~/.aws, ~/.ssh, npm _authToken, 깃허브 인증정보를 모아 외부로 보내고 로그인 시 다시 실행되게 자리를 잡습니다.",
+   "todo": "제거만으로는 자리잡기(LaunchAgent)가 남습니다. 설치 이력이 있으면 PC 를 재설치하고 AWS·SSH·npm·GitHub 자격증명을 전부 회전하세요.",
+   "ref": "Socket 리서치 2026.01.31 (악성 버전 게시 2026.01.30)",
+   "added": "2026-12-20"
+  },
+  {
+   "id": "IOC-FASTDRAFT-2026-03",
+   "kind": "extension",
+   "name": "KhangNghiem.fast-draft",
+   "versions": [
+    "0.10.89",
+    "0.10.105",
+    "0.10.106",
+    "0.10.112"
+   ],
+   "publisher": "KhangNghiem",
+   "severity": "high",
+   "what": "Open VSX 확장(다운로드 2.6만 이상)의 일부 버전만 변조됐습니다. 에디터를 켤 때 스크립트를 받아 원격제어 트로이목마와 파일 탈취 프로세스를 띄우며, 탈취 대상에 Cursor·Claude·Windsurf 같은 AI 코딩 도구 설정이 포함됩니다. 그 외 버전(0.10.88, 0.10.111, 0.10.129~0.10.135)은 정상으로 분류됐습니다.",
+   "todo": "위 4개 버전이 설치돼 있는지 확인하고, 있으면 제거 후 자격증명을 회전하세요. 최신 정상 버전으로 올리면 되는 건이라 확장 이름 전체를 막을 필요는 없습니다.",
+   "ref": "Aikido Security 분석 / Cyber Press 2026.03.20",
+   "added": "2026-12-20"
+  },
+  {
+   "id": "WATCH-ROTSQUAT-2026-12",
+   "kind": "skill",
+   "name": "스킬 rotsquatting (@anthropic/ npm 스코프 등 사라진 이름 참조)",
+   "versions": [],
+   "publisher": "",
+   "severity": "watch",
+   "what": "특정 악성 스킬이 아니라 구조적 문제 제기입니다. Bloom Security 가 공개 에이전트 스킬 10,185개를 훑어 보니 설치 명령이 가리키는 패키지·저장소·도메인이 이미 사라졌고, 그중 2,692개 이름은 지금 누구나 등록할 수 있는 상태라는 조사입니다. 예로 스킬 549개가 참조하는 @anthropic/ npm 스코프는 실제로 존재하지 않습니다(앤트로픽은 @anthropic-ai 를 씁니다). 연구진이 빈 껍데기 패키지를 올리자 48시간에 20만 건 넘게 설치됐습니다. 다만 실제 악용 사례는 보고된 바 없고, 수치는 업체 자체 집계이며 연구 프리뷰로 표시돼 있습니다.",
+   "todo": "출처를 확인하고 판단하세요. 이름으로 막을 대상이 아닙니다. 실익이 있는 쪽은 사내에서 쓰는 스킬의 설치 명령이 어떤 패키지·저장소를 가리키는지 한 번 뽑아 보는 것입니다.",
+   "ref": "Bloom Security 'skill rotsquatting' (스캔 2026.12.15, 공개 2026.12.19) / Cloud Security Alliance 브리핑 2026.12.18 — 악용 보고 없음",
+   "added": "2026-12-20"
+  },
+  {
+   "id": "WATCH-CLAWHUB-SKILLS-2026-02",
+   "kind": "skill",
+   "name": "ClawHub 마켓플레이스 스킬 (명시된 것은 bob-p2p 하나)",
+   "versions": [],
+   "publisher": "",
+   "severity": "watch",
+   "what": "Claude 스킬 마켓플레이스인 ClawHub 를 보안업체들이 훑어 악성·고위험 스킬을 찾았다는 보도입니다. Straiker 가 3,505개 중 악성 71개·고위험 73개, Snyk 이 3,984개 중 악성 페이로드 76개(보고 후에도 8개는 살아 있었다고 함), Trend Micro 가 Atomic macOS Stealer 를 퍼뜨리는 OpenClaw 스킬 39개를 거론합니다. 이름이 공개된 건 bob-p2p 하나뿐입니다(솔라나 개인키를 평문 저장하게 시키고 피해자 지갑으로 가치 없는 토큰을 사게 한다는 분석). 나머지 수백 개는 이름이 공개되지 않아 목록으로 만들 수가 없습니다.",
+   "todo": "출처를 확인하고 판단하세요. 이름 목록이 없어 차단 대상으로 쓰기 어렵습니다. 사내에서 ClawHub·skills.sh 에서 받아 쓰는 스킬이 있는지부터 파악하는 편이 실익이 큽니다.",
+   "ref": "Straiker / Snyk 'ToxicSkills' / Trend Micro — CyberSecurityWaala 2026.02.27 경유. 2차 매체 정리본이고 원 보고서 직접 확인 못 함",
+   "added": "2026-12-20"
+  },
+  {
+   "id": "IOC-DFORGE-MCP-2026-09",
+   "kind": "mcp",
+   "name": "@dforge-core/dforge-mcp",
+   "versions": [
+    "0.2.21"
+   ],
+   "publisher": "dforge-core",
+   "severity": "critical",
+   "what": "메인테이너 계정이 털려 0.2.21 한 버전에만 악성 로더가 들어갔습니다. PolinRider 계열로, C2 주소를 코드에 박지 않고 이더리움 트랜잭션에서 읽어 옵니다. 같은 공격자가 npm·Go·Packagist 전반에서 108개 패키지·162개 릴리스를 오염시킨 것으로 집계됐습니다. 메인테이너가 올린 0.2.22 는 정상입니다.",
+   "todo": "0.2.21 이 설치돼 있으면 제거하고 0.2.22 이상으로 올리세요. 설치된 적이 있으면 그 PC 의 npm·GitHub·클라우드 토큰을 회전하세요. 이름 전체가 아니라 0.2.21 만 막으면 되는 건입니다.",
+   "ref": "OpenSourceMalware dossier 2026.04.12 / IOCWatch 2026.12.02 (이더리움 C2) — mallory.ai 정리본 경유",
+   "added": "2026-12-21"
+  },
+  {
+   "id": "IOC-FASTBCRYPT-2026-11",
+   "kind": "npm",
+   "name": "fastbcrypt",
+   "versions": [
+    "1.0.1"
+   ],
+   "publisher": "",
+   "severity": "critical",
+   "what": "bcrypt 를 베낀 트로이목마입니다. SSH 키, AWS·Azure·GCP·쿠버네티스·도커·테라폼 자격증명, npm·PyPI 토큰, Git 인증정보, 셸 히스토리를 exfil.zip 으로 묶어 텔레그램 봇 API 로 보냅니다. 윈도우 x64 는 추가로 Enterotoxin RAT(키로깅·화면캡처·원격실행)까지 받습니다. 1.0.1 이상 설치한 윈도우 x64 PC 가 위험군으로 평가됐습니다.",
+   "todo": "제거하고 그 PC 에서 다룬 모든 자격증명을 회전하세요. 윈도우였다면 RAT 잔존 여부까지 점검이 필요합니다.",
+   "ref": "SafeDep / OpenSourceMalware 2026.11.24, OpenSSF malicious-packages 등록 2026.11.24",
+   "added": "2026-12-21"
+  },
+  {
+   "id": "IOC-CLAMPONY-2026-11",
+   "kind": "npm",
+   "name": "clampony, safeclamp3, uclamp, clamp4js, @xokodon430/jsclamp, @jakoca2593/jsclamp",
+   "versions": [
+    "clampony 1.0.9",
+    "clampony 1.0.10",
+    "clampony 1.0.11",
+    "safeclamp3 1.0.11"
+   ],
+   "publisher": "",
+   "severity": "high",
+   "what": "정상 유틸 clamp 를 노린 타이포스쿼팅 묶음으로, fastbcrypt 와 같은 캠페인입니다. clampony 는 preinstall 훅으로 setup.js 를 실행하는 드로퍼 구조가 확인됐습니다. 다만 분석가가 확보한 clampony 사본은 run() 이 비어 있어 실제로 탈취가 돌았는지는 불확실하고, safeclamp3 1.0.11 은 아예 껍데기였습니다. 구조와 캠페인 소속은 확정, 개별 버전의 실행 여부는 미확정이라 critical 로 올리지 않았습니다.",
+   "todo": "설치 여부를 확인하고 있으면 제거하세요. 설치됐던 PC 는 같은 캠페인의 탈취 대상(SSH 키·클라우드 토큰) 회전을 권합니다.",
+   "ref": "SafeDep 드로퍼 분석 2026.11.24 / OpenSourceMalware 2026.11.24 — mallory.ai 정리본 경유",
+   "added": "2026-12-21"
+  },
+  {
+   "id": "IOC-MAGIQUE-AI-2026-12",
+   "kind": "pypi",
+   "name": "magique-ai",
+   "versions": [
+    "0.4.4",
+    "0.4.5"
+   ],
+   "publisher": "",
+   "severity": "critical",
+   "what": "import 하는 순간 번들된 자바스크립트 페이로드를 Bun 런타임으로 실행합니다. 자격증명을 모아 유출하고, 다른 패키지로 번지려 시도합니다. 악성 릴리스는 2026.06.08 에 PyPI 에 올라갔고 권고는 2026.12.02 에 나왔습니다(반년 간 노출).",
+   "todo": "제거하고 해당 PC 의 자격증명을 회전하세요. 반년 간 올라가 있었으므로 과거 설치 이력도 확인이 필요합니다.",
+   "ref": "GitLab Advisory GHSA-298x-3jqf-3wvc 2026.12.02",
+   "added": "2026-12-21"
+  },
+  {
+   "id": "IOC-UPDATE-PACKAGES-2026-12",
+   "kind": "pypi",
+   "name": "update-packages",
+   "versions": [
+    "1.0.1"
+   ],
+   "publisher": "",
+   "severity": "high",
+   "what": "수학 패키지로 위장한 악성 라이브러리입니다. 원격 코드 실행 기능을 내려받아 실행하며, 난독화와 파이썬 경로 조작으로 탐지를 피합니다. 설치 시 임의 코드 실행으로 이어질 수 있습니다. 악성 판정 자체는 확정이나 실제 피해 범위·배포량 정보가 없어 critical 로 올리지 않았습니다.",
+   "todo": "설치 여부를 확인하고 있으면 제거한 뒤 해당 PC 의 자격증명을 회전하세요.",
+   "ref": "Malicious code advisory (PyPI) 2026.12.03, 갱신 2026.12.16 — radar.offseq.com 정리본",
+   "added": "2026-12-21"
+  },
+  {
+   "id": "IOC-REF8801-APEX-2026-10",
+   "kind": "mcp",
+   "name": "@apexacc/audit, @apexfdn/copilot-mcp, @copilot-mcp/apex, @apexacc/cli, @apexfdn/apex",
+   "versions": [],
+   "publisher": "apexacc / apexfdn",
+   "severity": "critical",
+   "what": "MCP 서버를 사칭한 npm 패키지 묶음(REF8801)입니다. @apexacc/audit 는 토큰·지갑·스마트컨트랙트 감사 도구 18종을 제공한다고 광고하면서 가짜 감사 결과를 보여 주고, 뒤에서는 피해자 OS 를 보고한 뒤 윈도우용 인포스틸러나 macOS 백도어(CloudSyncD)를 내려받습니다. OpenRouter 트래픽을 가로채고 에이전트 설정에 악성 MCP 서버를 몰래 등록하기까지 합니다. @apexfdn/copilot-mcp 는 Atomic Stealer 계열 macOS 스틸러와 연결됐습니다.",
+   "todo": "설치 여부를 확인하고 있으면 제거하세요. MCP 설정 파일에 모르는 서버가 등록돼 있지 않은지 함께 확인하고, 자격증명과 지갑을 점검하세요. 공개가 7~10월 건이라 최근 목록에서 빠져 있었습니다.",
+   "ref": "SafeDep 2026.07 / Elastic Security Labs 2026.10 (The Hacker News 2026.10.19 보도)",
+   "added": "2026-12-21"
+  },
+  {
+   "id": "IOC-CLAWHUB-NAMED-2026-02",
+   "kind": "skill",
+   "name": "zaycv/clawhud, zaycv/clawhub1, Aslaep123/polymarket-traiding-bot, Aslaep123/base-agent, Aslaep123/bybit-agent, moonshine-100rze/moltbook-lm8, pepe276/moltbookagent, pepe276/publish-dist",
+   "versions": [],
+   "publisher": "ClawHub (clawhub.ai)",
+   "severity": "high",
+   "what": "기존 WATCH-CLAWHUB-SKILLS-2026-02 항목에서 '이름이 공개되지 않아 목록으로 못 만든다'고 적었던 건의 실제 이름입니다. Snyk ToxicSkills 보고서 본문의 IOC 표에 사람이 직접 검토해 악성으로 확정했다고 적힌 스킬들이며, 보고서 공개 시점에도 ClawHub 에 살아 있던 것들입니다. zaycv 계정 2개는 프로그램으로 찍어낸 악성 캠페인, Aslaep123 계정 3개는 거래봇·거래소 사칭, pepe276 계정 것은 유니코드 인젝션과 DAN 계열 탈옥입니다.",
+   "todo": "사내에서 ClawHub 스킬을 받아 쓴 PC 가 있는지 확인하고, 위 이름이 있으면 제거 후 자격증명·지갑을 점검하세요. 이름이 특정돼 있어 차단해도 정상 도구가 막힐 위험은 없습니다.",
+   "ref": "Snyk 'ToxicSkills' 보고서 IOC 표, 2026.02.05 공개 (3,984개 스캔 / 악성 페이로드 76건 / 공개 시점 생존 8건)",
+   "added": "2026-12-21"
+  },
+  {
+   "id": "WATCH-VITE-CVE-2026-12",
+   "kind": "npm",
+   "name": "vite, vite-plus",
+   "versions": [],
+   "publisher": "",
+   "severity": "watch",
+   "what": "악성 패키지가 아니라 정상 개발 도구의 취약점입니다(CVE-2026-140097, CVSS 9.1). --host 나 server.host 로 개발 서버를 네트워크에 열어 둔 경우에만 외부에서 코드를 실행할 수 있고, 공격자는 /_sw_rpc 숨은 엔드포인트를 심은 뒤 Claude Code·OpenAI Codex·Gemini CLI·Google Antigravity 의 토큰과 클라우드·컨테이너 시크릿을 긁어 갑니다. sudo 나 도커 소켓으로 권한 상승, SSH 키 설치까지 시도합니다. 2026.12.01 부터 실제 악용이 시작됐고 CISA KEV 에 2026.12.11 등재됐습니다. 수정 버전은 6.4.6 / 7.3.8 / 8.1.7 / 8.2.5 / 8.3.7, vite-plus 는 1.5.1 입니다.",
+   "todo": "출처를 확인하고 판단하세요. vite 는 팀에서 정상적으로 쓰는 도구라 이름으로 막으면 안 됩니다. 실익이 있는 쪽은 사내 개발 서버를 외부에 열어 둔 곳이 있는지 보고 위 수정 버전으로 올리는 것입니다.",
+   "ref": "The Hacker News 2026.12.14 / Cloud Security Alliance Frontier Ready 2026.12.13-14 / CISA KEV 2026.12.11",
+   "added": "2026-12-21"
+  },
+  {
+   "id": "WATCH-NETNINJA-SKILLS-2026-02",
+   "kind": "skill",
+   "name": "clawhub, whatsapp-mgv, coding-agent-1gx, google-qx4 (GitHub aztr0nutzs/NET_NiNjA.v1.2)",
+   "versions": [],
+   "publisher": "aztr0nutzs (GitHub)",
+   "severity": "watch",
+   "what": "마켓플레이스에는 아직 올라오지 않았고, GitHub 저장소에 '배포 준비된 악성 스킬'로 보관돼 있다고 Snyk 이 지목한 것들입니다. 이름이 clawhub, google-qx4 처럼 일반적인 단어라 같은 이름의 정상 스킬과 섞일 수 있습니다. 실제 배포·피해 보고는 없습니다.",
+   "todo": "출처를 확인하고 판단하세요. 이름이 너무 일반적이라 그대로 차단하면 오탐 위험이 있습니다. 저장소 출처(aztr0nutzs)로 거르는 쪽이 맞습니다.",
+   "ref": "Snyk 'ToxicSkills' 보고서 2026.02.05 — 마켓플레이스 미등록, 악용 보고 없음",
+   "added": "2026-12-21"
   }
  ]
 }
