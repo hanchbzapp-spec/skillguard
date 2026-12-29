@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
-from . import store, targets
+from . import store, submit, targets
 from .i18n import t as _, lang, set_lang
 from .provenance import collect as collect_origin
 from .report import to_html
@@ -29,6 +29,7 @@ from .rules import SEV_KO
 
 UI = Path(__file__).parent / "ui"
 TOKEN = secrets.token_urlsafe(24)
+DRAFT = {}      # 격리 창에 보여준 제보 내용. 보여준 그대로 보내려고 붙들어 둔다
 
 
 class Job:
@@ -330,6 +331,23 @@ class Handler(BaseHTTPRequestHandler):
                 res = JOB.results[i]
             return self._send(200, _detail(res))
 
+        if p == "/api/draft":
+            # 제보하면 나갈 내용. 아직 아무 데도 보내지 않는다.
+            i = int(qs.get("i", ["-1"])[0])
+            with JOB.lock:
+                if not (0 <= i < len(JOB.results)):
+                    return self._send(404, {"error": "no such item"})
+                res = JOB.results[i]
+            DRAFT.clear()
+            if not submit.endpoint(CONF):
+                return self._send(200, {"can": False})
+            try:
+                DRAFT.update(res=res, body=submit.build(res, CONF))
+            except Exception as exc:
+                store.log(f"제보 내용을 만들지 못함 {exc.__class__.__name__}")
+                return self._send(200, {"can": False})
+            return self._send(200, {"can": True, "body": DRAFT["body"]})
+
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -471,7 +489,16 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 dest = store.quarantine(res.target)
                 store.log(f"수동 격리 {res.target} → {dest}")
-                return self._send(200, {"moved": str(dest)})
+                out = {"moved": str(dest)}
+                # 사람이 이 창에서 고른 것만, 화면에 보여준 그대로 보낸다
+                if body.get("report") is True and DRAFT.get("res") is res:
+                    send = dict(DRAFT["body"])
+                    if body.get("files") is not True:
+                        send["files"] = []
+                    out["reported"] = submit.send(send, CONF)
+                    store.log(f"제보 {'보냄' if out['reported'] else '못 보냄'} — {res.target.name}")
+                DRAFT.clear()
+                return self._send(200, out)
             except ValueError as exc:
                 return self._send(200, {"error": _(str(exc))})
             except Exception as exc:
