@@ -8,11 +8,11 @@ produce the same bytes, and therefore the same SHA-256.
 
 Windows:
 
-    certutil -hashfile SkillGuard-Portable-1.3.0.zip SHA256
+    certutil -hashfile SkillGuard-Portable-1.3.1.zip SHA256
 
 macOS / Linux:
 
-    shasum -a 256 SkillGuard-Portable-1.3.0.zip
+    shasum -a 256 SkillGuard-Portable-1.3.1.zip
 
 Compare it with the value published on the release page. If it differs,
 the file is not the one that was published. Do not run it.
@@ -53,4 +53,4 @@ artifacts that each have a published hash, "reproducible" here means the
 
 ## This release
 
-    package sha256  9430d01c515b2fdbafbe53aba16c86fc79b83b57b48573fbe855da8d7e25b066
+    package sha256  aa7f84be5a5232adb47cb53934b3d98e15ff830e3282c38dbe4964cc7ff625ee
