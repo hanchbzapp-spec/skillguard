@@ -242,3 +242,19 @@ main{flex-grow:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
 /* 감시가 켜져 있으면 점이 살아난다 */
 .nav.watching{color:#fff}
 .nav.watching .dot{background:#3FD08A;box-shadow:0 0 0 3px rgba(63,208,138,.18)}
+
+/* ── 격리 창 ── */
+#qbox{border:0;border-radius:16px;padding:22px 24px;width:min(560px,calc(100vw - 40px));max-height:88vh;overflow:auto;
+  color:var(--ink);box-shadow:0 18px 60px rgba(9,30,66,.35)}
+#qbox::backdrop{background:rgba(9,30,66,.45)}
+#qbox h2{margin:0 0 6px;font-size:17px;overflow-wrap:anywhere}
+#qbox label{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}
+#qbox .ask{background:#F2F7FF;border:1px solid #CFE0FA;border-radius:12px;padding:14px 16px}
+#qbox .ask p{margin:9px 0;font-size:13px}
+#qbox .big{font-size:14.5px;font-weight:700}
+#qbox .big input{width:17px;height:17px}
+#qbox .fine{font-size:11.5px;color:var(--muted);margin-bottom:0}
+#qbox details{margin-top:10px;font-size:12.5px}
+#qbox summary{cursor:pointer;color:var(--blue)}
+#qbox pre{max-height:220px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;
+  font-size:11.5px;white-space:pre-wrap;overflow-wrap:anywhere}

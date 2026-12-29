@@ -60,8 +60,18 @@ Turn either off:
   "telemetry_id": false }  // send the version, but not the install id
 ```
 
-Scan results stay local. Sending them anywhere requires explicit consent in the
-app, and the send path refuses without it.
+Scan results stay local unless you choose to report one. When you quarantine an
+item, the window offers **Report it to SkillGuard**. It is off by default, covers
+only that item, and shows exactly what is sent before anything leaves:
+
+- the scan record: name, type, version, verdict, matched rules, content hash
+- for **Do not use** results, a copy of the text files that triggered it, with
+  keys, tokens and user names hidden automatically. You can leave these out.
+
+Automatic hiding can miss something, so check the preview. Full paths and files
+that did not trigger a rule are never sent. File copies are deleted after 90
+days and records after 400. Reports are reviewed by a person before anything is
+added to the threat list. With `"telemetry": false` the option is not shown.
 
 ## Severity
 

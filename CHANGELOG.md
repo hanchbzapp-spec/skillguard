@@ -7,6 +7,16 @@ MINOR when a feature is added. PATCH for fixes to what is already there.
 The threat list has its own version (`YYYY.MM.DD.n`) and refreshes on its own.
 It is not listed here.
 
+## 1.3.2 — 2026-12-29
+
+### Added
+- Report an item to SkillGuard while quarantining it. Off by default, one item
+  at a time, and the window shows exactly what is sent. "Do not use" results
+  can include a copy of the files that triggered them, with keys, tokens and
+  user names hidden. You can leave the files out.
+- The threat list is checked automatically on every push and once a day: hash,
+  version, and that every entry is caught, on both the site and the server.
+
 ## 1.3.1 — 2026-12-29
 
 ### Fixed

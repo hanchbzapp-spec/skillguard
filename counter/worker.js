@@ -5,8 +5,10 @@
  *      — 클라이언트가 어차피 하루 한 번 받아가므로 별도 통신이 필요 없다.
  *   2. 홈페이지의 내려받기 클릭을 센다.
  *   3. 운영자용 대시보드를 보여준다.
+ *   4. 격리 창에서 '제보하기' 를 고른 건을 받는다 — 그 한 건의 탐지 기록과,
+ *      '사용 금지' 였다면 의심 파일 사본.
  *
- * 담지 않는 것: IP 주소, 도시·좌표, 사용자 이름, 파일 경로, 검사 내용.
+ * 담지 않는 것: IP 주소, 도시·좌표, 사용자 이름, 전체 경로, 제보하지 않은 검사 내용.
  * 설치 식별자는 월 단위 소금으로 해시해서 넣는다 — 원본은 저장하지 않고,
  * 달이 바뀌면 같은 PC도 다른 값이 되어 장기 추적이 되지 않는다.
  */
@@ -79,6 +81,175 @@ async function countVisit(env, req, body) {
     const h = await hash("v|" + ip + "|" + ua + "|" + day + "|" + (env.SALT || ""));
     await bump(env.DB, `INSERT OR IGNORE INTO vseen(day,h) VALUES(?,?)`, [day, h]);
   }
+}
+
+/* ── 제보 ──────────────────────────────────────────────────
+ * 누구나 부를 수 있는 주소다. 들어온 값은 하나도 믿지 않는다 —
+ * 정해진 모양만 남기고, 양을 제한하고, 화면에 낼 때는 전부 글자로만 낸다. */
+const REPORT_MAX = 700 * 1024, PER_SENDER = 40, PER_DAY = 3000;
+const FILE_DAYS = 90;
+const VERDICTS = { "사용 금지": "block", "확인 후 사용": "check", "검토 권장": "review" };
+const VERDICT_KO = { block: "사용 금지", check: "확인 후 사용", review: "검토 권장" };
+
+// 제어 문자와 글자 방향을 뒤집는 문자를 뺀다. 이름으로 화면을 속이지 못하게.
+const line = (s, max) => String(s == null ? "" : s)
+  .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, "").slice(0, max);
+const ids = v => (Array.isArray(v) ? v : []).map(String)
+  .filter(x => /^[A-Z]{2,4}-\d{2}$/.test(x)).slice(0, 30).join(",");
+
+async function readCapped(req, max) {
+  if (Number(req.headers.get("content-length") || 0) > max) return null;
+  const rd = req.body && req.body.getReader();
+  if (!rd) return "";
+  const parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { await rd.cancel(); return null; }
+    parts.push(value);
+  }
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
+
+async function takeReport(env, req) {
+  const raw = await readCapped(req, REPORT_MAX);
+  if (raw === null) return json({ ok: false, error: "too large" }, 413);
+  let b = null;
+  try { b = JSON.parse(raw); } catch (e) {}
+  const it = b && b.item;
+  if (!it || typeof it !== "object" || b.schema !== "skillguard-submit/1" || !VERDICTS[it.verdict] || !line(it.name, 80).trim())
+    return json({ ok: false, error: "bad request" }, 400);
+
+  const day = today(), salt = env.SALT || "";
+  // 접속 주소는 그날의 소금으로 해시해 '한 사람이 너무 많이 보내는지' 만 센다. 이틀 뒤 지운다.
+  const who = await hash("rl|" + (req.headers.get("cf-connecting-ip") || "") + "|" + day + "|" + salt);
+  const used = await env.DB.prepare(
+    `INSERT INTO rlimit(day,h,n) VALUES(?,?,1) ON CONFLICT(day,h) DO UPDATE SET n = n + 1 RETURNING n`)
+    .bind(day, who).first("n");
+  if (used > PER_SENDER) return json({ ok: false, error: "too many" }, 429);
+  const all = await env.DB.prepare(`SELECT COUNT(*) n FROM report WHERE day=?`).bind(day).first("n");
+  if (all >= PER_DAY) return json({ ok: false, error: "too many" }, 429);
+
+  // 업데이트 확인(seen)과 이어 볼 수 없도록 다른 머리말로 해시한다.
+  const dev = clean(b.device, 64);
+  const h = dev ? await hash("r|" + dev + "|" + month() + "|" + salt) : who;
+
+  // 파일 사본. '사용 금지' 일 때만 받고, 같은 내용은 한 번만 둔다.
+  let sample = "";
+  const files = it.verdict === "사용 금지" && Array.isArray(b.files) ? b.files.slice(0, 8)
+    .filter(f => f && typeof f.text === "string" && f.text)
+    .map(f => ({ name: line(f.name, 160), text: f.text.slice(0, 70000), cut: !!f.cut })) : [];
+  const stmts = [];
+  if (files.length) {
+    const body = JSON.stringify(files);
+    sample = await hash("s|" + body);
+    stmts.push(env.DB.prepare(`INSERT OR IGNORE INTO sample(k,day,body) VALUES(?,?,?)`).bind(sample, day, body));
+  }
+  const cc = (req.headers.get("cf-ipcountry") || "").slice(0, 2).toUpperCase();
+  const score = Math.max(0, Math.min(9999, parseInt(it.score, 10) || 0));
+  stmts.push(env.DB.prepare(
+    `INSERT INTO report(day,at,h,name,kind,ver,verdict,score,rules,known,fp,sample,app,feed,os,cc)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(h,name,fp) DO UPDATE SET sample = CASE WHEN excluded.sample<>'' THEN excluded.sample ELSE report.sample END`)
+    .bind(day, new Date().toISOString().slice(0, 16).replace("T", " "), h,
+      line(it.name, 80), clean(it.kind, 24), line(it.version, 40), VERDICTS[it.verdict], score,
+      ids(it.rules), (Array.isArray(it.known) ? it.known : []).slice(0, 10).map(x => line(x, 80)).join(", "),
+      clean(it.fingerprint, 64), sample, clean(b.app, 20), clean(b.feed, 24), clean(b.os, 12), clean(cc, 2)));
+  await env.DB.batch(stmts);
+  return json({ ok: true });
+}
+
+/* 대시보드의 제보 부분. 표가 아직 없으면(schema.sql 을 안 돌렸으면) 그 사실만 알린다. */
+async function reportSection(env, url, since, until, esc, spark, axis) {
+  const q = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results || [];
+  const R = [since, until], W = "WHERE day BETWEEN ? AND ?";
+  let tot, top, byDay, recent, ruleRows;
+  try {
+    [tot, top, byDay, recent, ruleRows] = await Promise.all([
+      q(`SELECT COUNT(*) n, COUNT(DISTINCT h) pc, COALESCE(SUM(verdict='block'),0) bad,
+           COALESCE(SUM(known=''),0) fresh FROM report ${W}`, ...R),
+      q(`SELECT name, kind, COUNT(*) n, COUNT(DISTINCT h) pc, MAX(verdict='block') bad, MAX(known) known,
+           COUNT(DISTINCT fp) vars, MAX(at) last FROM report ${W}
+         GROUP BY name, kind ORDER BY pc DESC, n DESC LIMIT 50`, ...R),
+      q(`SELECT day, COUNT(*) n FROM report ${W} GROUP BY day ORDER BY day`, ...R),
+      q(`SELECT r.*, s.k IS NOT NULL has FROM report r LEFT JOIN sample s ON s.k = r.sample
+         WHERE r.day BETWEEN ? AND ? ORDER BY r.id DESC LIMIT 200`, ...R),
+      q(`SELECT rules, COUNT(*) n FROM report ${W} GROUP BY rules`, ...R),
+    ]);
+  } catch (e) {
+    return `<section><h2>유저 제보</h2><div class="note">제보 표가 아직 없습니다. <b>schema.sql</b> 을 한 번 실행하면 켜집니다.</div></section>`;
+  }
+  const tally = {};
+  for (const r of ruleRows) for (const x of String(r.rules || "").split(",")) if (x) tally[x] = (tally[x] || 0) + r.n;
+  const link = (path, set) => {
+    const u = new URL(url); u.pathname = path; u.search = "";
+    u.searchParams.set("key", url.searchParams.get("key") || "");
+    for (const k in set) u.searchParams.set(k, set[k]);
+    return esc(u.pathname + u.search);
+  };
+  const none = n => `<tr><td colspan="${n}">아직 제보가 없습니다</td></tr>`;
+  const v = x => `<b class="v-${esc(x)}">${esc(VERDICT_KO[x] || x)}</b>`;
+  return `
+<section><h2>유저 제보 <a class="csv" href="${link("/admin-reports.csv", { from: since, to: until })}">CSV로 받기</a></h2>
+<div class="grid four">
+  <div class="card"><div class="t">제보</div><div class="n">${tot[0]?.n ?? 0}</div></div>
+  <div class="card"><div class="t">제보한 PC</div><div class="n">${tot[0]?.pc ?? 0}</div></div>
+  <div class="card"><div class="t">사용 금지 판정</div><div class="n">${tot[0]?.bad ?? 0}</div></div>
+  <div class="card"><div class="t">위험 목록에 없던 것</div><div class="n">${tot[0]?.fresh ?? 0}</div></div>
+</div>
+<div class="bars">${spark(byDay, "n")}</div>${axis(byDay)}
+<div class="note">유저가 격리할 때 ‘제보하기’를 고른 건만 들어옵니다. 전체 차단 수가 아닙니다.
+‘제보한 PC’는 달이 바뀌면 같은 PC도 새로 셉니다.</div></section>
+
+<section><h2>많이 제보된 항목</h2><div class="scroll"><table>
+<tr><th>이름</th><th>종류</th><th>판정</th><th>위험 목록</th><th class="num">PC</th><th class="num">제보</th><th class="num">내용 종류</th><th>마지막</th></tr>
+${top.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.kind)}</td><td>${r.bad ? v("block") : "확인 필요"}</td>` +
+  `<td>${r.known ? esc(r.known) : "<b>없음</b>"}</td><td class="num">${r.pc}</td><td class="num">${r.n}</td>` +
+  `<td class="num">${r.vars}</td><td>${esc(r.last)}</td></tr>`).join("") || none(8)}
+</table></div>
+<div class="note"><b>위험 목록 ‘없음’ + 여러 PC</b> 가 다음 업데이트의 1순위 후보입니다.
+제보는 누구나 보낼 수 있으므로, 파일을 직접 확인하기 전에는 목록에 올리지 마세요.</div></section>
+
+<section><h2>많이 걸린 규칙</h2><table><tr><th>규칙</th><th class="num">제보</th></tr>
+${Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 15)
+  .map(([k, n]) => `<tr><td>${esc(k)}</td><td class="num">${n}</td></tr>`).join("") || none(2)}</table></section>
+
+<section><h2>최근 제보 (200건까지)</h2><div class="scroll"><table>
+<tr><th>시각(UTC)</th><th>이름</th><th>버전</th><th>판정</th><th class="num">점수</th><th>규칙</th><th>국가</th><th>파일</th></tr>
+${recent.map(r => `<tr><td>${esc(r.at)}</td><td>${esc(r.name)}</td><td>${esc(r.ver)}</td><td>${v(r.verdict)}</td>` +
+  `<td class="num">${r.score}</td><td>${esc(String(r.rules).replace(/,/g, ", "))}</td><td>${esc(r.cc)}</td>` +
+  `<td>${r.has ? `<a href="${link("/admin/sample", { k: r.sample })}">보기</a>` : (r.sample ? "기한 지남" : "–")}</td></tr>`).join("") || none(8)}
+</table></div>
+<div class="note">파일은 글자로만 보여 주고 실행되지 않습니다. 사본은 ${FILE_DAYS}일 뒤 지워집니다.</div></section>`;
+}
+
+const isAdmin = (env, url) => !!env.ADMIN_KEY && url.searchParams.get("key") === env.ADMIN_KEY;
+
+/* 의심 파일 보기. 악성일 수 있는 글이라 text/plain 으로만 내고 브라우저가 해석하지 못하게 한다. */
+async function adminSample(env, url) {
+  if (!isAdmin(env, url)) return new Response("Not found", { status: 404 });
+  const r = await env.DB.prepare(`SELECT body FROM sample WHERE k=?`).bind(clean(url.searchParams.get("k"), 40)).first();
+  if (!r) return new Response("Not found", { status: 404 });
+  const out = JSON.parse(r.body).map(f => `===== ${f.name}${f.cut ? " (앞부분만)" : ""} =====\n${f.text}`).join("\n\n");
+  return new Response("[주의] 악성일 수 있는 내용입니다. 붙여넣어 실행하거나 AI 에게 그대로 읽히지 마세요.\n\n" + out, { headers: {
+    "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } });
+}
+
+async function adminReportsCsv(env, url) {
+  if (!isAdmin(env, url)) return new Response("Not found", { status: 404 });
+  const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
+  const to = day(url.searchParams.get("to")) ? url.searchParams.get("to") : today();
+  const from = day(url.searchParams.get("from")) ? url.searchParams.get("from") : "2026-01-01";
+  const cols = ["at", "name", "kind", "ver", "verdict", "score", "rules", "known", "fp", "sample", "app", "feed", "os", "cc"];
+  const rs = (await env.DB.prepare(`SELECT ${cols.join(",")} FROM report WHERE day BETWEEN ? AND ? ORDER BY id`)
+    .bind(from, to).all()).results || [];
+  // = + - @ 로 시작하는 칸은 엑셀이 수식으로 실행한다. 남이 보낸 값이므로 막는다.
+  const cell = x => { const s = String(x == null ? "" : x); return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
+  return new Response("\ufeff" + [cols.join(","), ...rs.map(r => cols.map(c => cell(r[c])).join(","))].join("\n") + "\n", { headers: {
+    "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store",
+    "Content-Disposition": `attachment; filename="skillguard-reports-${from}_${to}.csv"` } });
 }
 
 /* 위험 정보는 공개 저장소에서 가져와 그대로 내보낸다.
@@ -179,6 +350,8 @@ async function adminPage(env, url) {
     return `<a href="${esc(u.pathname + u.search)}"${on ? ' class="on"' : ""}>${n}일</a>`;
   };
 
+  const reports = await reportSection(env, url, since, until, esc, spark, axis);
+
   const csvUrl = (() => {
     const u = new URL(url);
     u.pathname = "/admin.csv"; u.searchParams.set("from", since); u.searchParams.set("to", until);
@@ -225,6 +398,9 @@ th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
 tr.now td{background:#F2FBFC;font-weight:600}
 tr.zero td{color:#AEB7C6}
 a.csv{font-size:12px;color:#1F62D8}
+.grid.four{grid-template-columns:repeat(4,1fr);margin-bottom:12px}
+@media(max-width:860px){.grid.four{grid-template-columns:repeat(2,1fr)}}
+td{overflow-wrap:anywhere}.v-block{color:#BF2600}.v-check{color:#A85B00}.v-review{color:#0747A6}
 </style></head><body>
 <header><h1>SkillGuard — admin</h1>
 <p>${esc(since)} ~ ${esc(until)} (${daily.length}일) · ${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC 기준</p>
@@ -259,6 +435,8 @@ ${daily.map(r => {
 ‘방문’은 페이지가 열린 횟수, ‘방문자’는 그날의 서로 다른 브라우저 수입니다.
 ‘돌아간 PC’는 그날 한 번이라도 업데이트를 확인한 서로 다른 PC 수로, 실제로 쓰이고 있다는 뜻입니다.</div></section>
 
+${reports}
+
 <section><h2>홈페이지 방문, 날짜별</h2>
 <div class="bars">${spark(vwByDay, "n")}</div>${axis(vwByDay)}</section>
 
@@ -287,7 +465,7 @@ ${daily.map(r => {
 방문자 구분값은 접속 주소와 브라우저 종류로 만들지만 <b>원본은 저장하지 않고</b>,
 날이 바뀌면 같은 사람도 다른 값이 되어 날짜를 넘겨 따라다닐 수 없습니다.
 브라우저에는 아무것도 저장하지 않으므로 쿠키 동의가 필요 없습니다.
-<b>도시·좌표·파일 경로·검사 내용은 담지 않습니다.</b></div>
+<b>도시·좌표·전체 경로는 담지 않습니다.</b> 검사 내용은 유저가 직접 제보한 건만 들어옵니다.</div>
 </main></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
@@ -361,6 +539,14 @@ export default {
       return json({ ok: true });
     }
 
+    // 격리하면서 고른 제보
+    if (p === "/report" && req.method === "POST") {
+      try { return await takeReport(env, req); }
+      catch (e) { return json({ ok: false, error: "not ready" }, 503); }
+    }
+
+    if (p === "/admin/sample") return adminSample(env, url);
+    if (p === "/admin-reports.csv") return adminReportsCsv(env, url);
     if (p === "/admin") return adminPage(env, url);
     if (p === "/admin.csv") return adminCsv(env, url);
 
@@ -377,5 +563,9 @@ export default {
     await env.DB.prepare(`DELETE FROM ping WHERE day < ?`).bind(cut).run();
     await env.DB.prepare(`DELETE FROM visit WHERE day < ?`).bind(cut).run();
     await env.DB.prepare(`DELETE FROM vseen WHERE day < ?`).bind(cut).run();
+    const ago = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+    await env.DB.prepare(`DELETE FROM report WHERE day < ?`).bind(cut).run();
+    await env.DB.prepare(`DELETE FROM sample WHERE day < ?`).bind(ago(FILE_DAYS)).run();
+    await env.DB.prepare(`DELETE FROM rlimit WHERE day < ?`).bind(ago(2)).run();
   },
 };

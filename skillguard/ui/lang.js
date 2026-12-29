@@ -31,6 +31,19 @@ const WORDS = {
   "여러 항목이 함께 든 파일이라 통째로 격리하지 않습니다. 위에 나온 서버 항목만 설정에서 지우세요.": "This file holds several entries, so it is not moved as a whole. Remove only the server named above from your settings.",
   "지우지 않고 따로 옮겨 둔 것입니다. 되돌리면 원래 자리로 갑니다.": "Moved aside, not deleted. Restoring puts an item back where it was.",
   "괜찮다고 판단해서 검사를 건너뛰는 것입니다. 내용이 바뀌거나 새로 악성으로 확정되면 다시 검사해서 알립니다.": "Items you judged safe, so scans skip them. If the contents change or the item is confirmed malicious, it is scanned and reported again.",
+  "지우지 않고 격리 폴더로 옮깁니다. 언제든 되돌릴 수 있습니다.": "It is moved aside, not deleted. You can restore it at any time.",
+  "스킬가드에 제보하기": "Report it to SkillGuard",
+  "파일은 빼고 탐지 기록만 보내기": "Leave the files out and send only the scan record",
+  "보내는 내용 그대로 보기": "See exactly what is sent",
+  "이름·이메일·IP 주소는 받지 않거나 저장하지 않습니다. 파일 사본은 90일, 탐지 기록은 400일 뒤 지웁니다.": "We do not ask for your name or email, and your IP address is not stored. File copies are deleted after 90 days, scan records after 400.",
+  "취소": "Cancel",
+  "격리하고 제보하기": "Quarantine and report",
+  "제보하는 중…": "Reporting…",
+  "방금 찾은 이 스킬을 지금 다른 누군가도 설치하고 있을지 모릅니다. 제보해 주시면 직접 확인해서, 위험한 것이 맞으면 다음 위험 목록에 올려 다른 사용자에게도 경고하겠습니다.": "Someone else may be installing this right now. If you report it, we will review it ourselves, and if it is dangerous we will add it to the next threat list so other users are warned too.",
+  "이 항목은 위험한지 아직 분명하지 않습니다. 제보해 주시면 진짜 위험인지, 잘못 걸린 것인지 가려내는 데 쓰겠습니다.": "It is not yet clear whether this one is dangerous. Your report helps us tell a real threat from a false alarm.",
+  "보내는 것: 탐지 기록만. 파일은 보내지 않습니다.": "What is sent: the scan record only. No files.",
+  "제보를 잘 받았습니다. 확인해서 다음 위험 목록에 쓰겠습니다. 고맙습니다.": "Report received. We will review it for the next threat list. Thank you.",
+  "격리는 됐지만 제보는 보내지 못했습니다.": "It is quarantined, but the report did not go through.",
   "감시": "Monitoring",
   "실시간 감시 꺼짐": "Live monitoring off",
   "실시간 감시 켜짐 · 감시할 폴더 없음": "Live monitoring on · nothing to watch",
@@ -176,8 +189,9 @@ const PATTERNS = {
   "최신입니다 · {at} 확인": "Up to date · checked {at}",
   "새 버전 {ver} 이(가) 있습니다. 지금 폴더를 통째로 지우고 새로 푸세요 — 덮어쓰면 변조되거나 끼어든 파일이 남을 수 있습니다.":
     "Version {ver} is available. Delete this whole folder and unzip the new one — extracting over the old one can leave altered or added files behind.",
-  "{name} 을(를) 격리 폴더로 옮깁니다.\n삭제하지 않습니다.\n\n계속할까요?":
-    "Move {name} to the quarantine folder?\nNothing is deleted.\n\nContinue?",
+  "{name} 을(를) 격리할까요?": "Quarantine {name}?",
+  "보내는 것: 탐지 기록과 의심 파일 사본 {n}개. 키·토큰·사용자 이름은 자동으로 가리지만 놓칠 수 있으니, 보내기 전에 아래 내용을 확인해 주세요.":
+    "What is sent: the scan record and a copy of {n} suspicious file(s). Keys, tokens and user names are hidden automatically, but some may be missed, so please check the contents below first.",
   "위험도": "Risk",
 };
 
