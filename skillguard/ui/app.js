@@ -351,15 +351,22 @@ function openDetail(i) {
       };
       const q = document.createElement("button");
       q.className = "danger"; q.textContent = T("격리하기");
-      q.onclick = () => {
-        if (!confirm(TF("{name} 을(를) 격리 폴더로 옮깁니다.\n삭제하지 않습니다.\n\n계속할까요?", { name: d.name }))) return;
-        api("/api/quarantine", { method: "POST", body: JSON.stringify({ i }) })
+      q.onclick = () => askQuarantine(i, d).then(pick => {
+        if (!pick) return;
+        q.disabled = true; q.textContent = T(pick.report ? "제보하는 중…" : "격리하기");
+        api("/api/quarantine", { method: "POST", body: JSON.stringify(Object.assign({ i }, pick)) })
           .then(r => {
-            q.disabled = true; q.textContent = r.moved ? T("격리함으로 옮김") : T("격리 실패");
+            q.textContent = r.moved ? T("격리함으로 옮김") : T("격리 실패");
             if (!r.moved) { if (r.error) alert(r.error); return; }
             ok.remove(); rows = rows.filter(x => x.i !== i); refresh();
+            if (!pick.report) return;
+            const m = document.createElement("p"); m.className = "setnote";
+            m.textContent = r.reported
+              ? T("제보를 잘 받았습니다. 확인해서 다음 위험 목록에 쓰겠습니다. 고맙습니다.")
+              : T("격리는 됐지만 제보는 보내지 못했습니다.");
+            el.appendChild(m);
           });
-      };
+      });
       if (d.movable) act.appendChild(q);
       else {
         const why = document.createElement("p"); why.className = "setnote";
@@ -369,6 +376,40 @@ function openDetail(i) {
       act.appendChild(ok); el.appendChild(act);
     }
   });
+}
+
+/* 격리 창. 제보는 기본으로 꺼져 있고, 고른 그 한 건만 나간다.
+   파일이 함께 가는 경우에는 고르기 전에 보이는 자리에 그렇게 적는다. */
+function askQuarantine(i, d) {
+  return api("/api/draft?i=" + i).catch(() => ({ can: false })).then(p => new Promise(done => {
+    const box = $("#qbox"), rep = $("#q-report"), nof = $("#q-nofile"), yes = $("#q-yes");
+    const n = p.can ? p.body.files.length : 0;
+    rep.checked = nof.checked = false;
+    box.querySelector("details").open = false;
+    $("#q-title").textContent = TF("{name} 을(를) 격리할까요?", { name: d.name });
+    $("#q-ask").classList.toggle("hide", !p.can);
+    $("#q-nofile-row").classList.toggle("hide", !n);
+    if (p.can) $("#q-why").textContent = d.verdict === "사용 금지"
+      ? T("방금 찾은 이 스킬을 지금 다른 누군가도 설치하고 있을지 모릅니다. 제보해 주시면 직접 확인해서, 위험한 것이 맞으면 다음 위험 목록에 올려 다른 사용자에게도 경고하겠습니다.")
+      : T("이 항목은 위험한지 아직 분명하지 않습니다. 제보해 주시면 진짜 위험인지, 잘못 걸린 것인지 가려내는 데 쓰겠습니다.");
+    const draw = () => {
+      const files = n && !nof.checked;
+      $("#q-what").textContent = files
+        ? TF("보내는 것: 탐지 기록과 의심 파일 사본 {n}개. 키·토큰·사용자 이름은 자동으로 가리지만 놓칠 수 있으니, 보내기 전에 아래 내용을 확인해 주세요.", { n })
+        : T("보내는 것: 탐지 기록만. 파일은 보내지 않습니다.");
+      yes.textContent = T(rep.checked ? "격리하고 제보하기" : "격리하기");
+      if (!p.can) return;
+      const b = p.body;
+      $("#q-body").textContent = JSON.stringify(Object.assign({}, b, { files: undefined }), null, 2) +
+        (files ? b.files.map(f => `\n\n── ${f.name} ──\n${f.text}`).join("") : "");
+    };
+    rep.onchange = nof.onchange = draw; draw();
+    let out = null;
+    $("#q-no").onclick = () => box.close();
+    yes.onclick = () => { out = { report: rep.checked, files: rep.checked && !!n && !nof.checked }; box.close(); };
+    box.onclose = () => done(out);
+    box.showModal();
+  }));
 }
 
 function sec(el, title, items) {

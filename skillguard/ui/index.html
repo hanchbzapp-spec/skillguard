@@ -167,6 +167,23 @@
   </section>
 </main>
 
+<dialog id="qbox">
+  <h2 id="q-title"></h2>
+  <p class="setnote">지우지 않고 격리 폴더로 옮깁니다. 언제든 되돌릴 수 있습니다.</p>
+  <div class="ask hide" id="q-ask">
+    <label class="big"><input type="checkbox" id="q-report"> <span>스킬가드에 제보하기</span></label>
+    <p id="q-why"></p>
+    <p id="q-what"></p>
+    <label class="hide" id="q-nofile-row"><input type="checkbox" id="q-nofile"> <span>파일은 빼고 탐지 기록만 보내기</span></label>
+    <details><summary>보내는 내용 그대로 보기</summary><pre id="q-body"></pre></details>
+    <p class="fine">이름·이메일·IP 주소는 받지 않거나 저장하지 않습니다. 파일 사본은 90일, 탐지 기록은 400일 뒤 지웁니다.</p>
+  </div>
+  <div class="dact">
+    <button class="ghost" id="q-no">취소</button>
+    <button class="danger" id="q-yes">격리하기</button>
+  </div>
+</dialog>
+
 <script src="/static/lang.js?t=__TOKEN__"></script>
 <script src="/static/app.js?t=__TOKEN__"></script>
 </body>
