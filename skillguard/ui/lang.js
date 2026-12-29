@@ -15,6 +15,22 @@ const WORDS = {
   "결과": "Results",
   "HTML 보고서": "HTML report",
   "격리함": "Quarantine",
+  "격리함 · 허용 목록": "Quarantine · Allowed",
+  "허용 목록": "Allowed",
+  "허용함": "Allowed",
+  "허용 · 건너뜀": "Allowed · skipped",
+  "허용 해제": "Stop allowing",
+  "되돌리기": "Restore",
+  "비어 있습니다.": "Nothing here.",
+  "허용하고 다음부터 건너뛰기": "Allow and skip from now on",
+  "허용하지 못했습니다.": "Could not allow this item.",
+  "해제함 — 다음 검사부터 다시 봅니다": "Removed — it will be scanned again next time",
+  "내용이 그대로라 검사를 건너뛴 것": "unchanged since you allowed them, so not scanned",
+  "이 항목은 공개 보고된 악성과 일치합니다.\n허용하면 다음 검사부터 알리지 않습니다.\n\n정말 허용할까요?": "This matches a publicly reported malicious item.\nIf you allow it, later scans will not warn you.\n\nAllow it anyway?",
+  "다음 검사부터 이 항목을 건너뜁니다.\n내용이 바뀌거나 새로 악성으로 확정되면 다시 알립니다.\n\n허용할까요?": "Later scans will skip this item.\nYou will be warned again if its contents change or it is confirmed malicious.\n\nAllow it?",
+  "여러 항목이 함께 든 파일이라 통째로 격리하지 않습니다. 위에 나온 서버 항목만 설정에서 지우세요.": "This file holds several entries, so it is not moved as a whole. Remove only the server named above from your settings.",
+  "지우지 않고 따로 옮겨 둔 것입니다. 되돌리면 원래 자리로 갑니다.": "Moved aside, not deleted. Restoring puts an item back where it was.",
+  "괜찮다고 판단해서 검사를 건너뛰는 것입니다. 내용이 바뀌거나 새로 악성으로 확정되면 다시 검사해서 알립니다.": "Items you judged safe, so scans skip them. If the contents change or the item is confirmed malicious, it is scanned and reported again.",
   "감시": "Monitoring",
   "실시간 감시 꺼짐": "Live monitoring off",
   "실시간 감시 켜짐 · 감시할 폴더 없음": "Live monitoring on · nothing to watch",
@@ -141,6 +157,10 @@ const WORDS = {
 
 /* 자리표를 쓰는 문구. 말 순서가 언어마다 달라서 따로 둔다. */
 const PATTERNS = {
+  "{name} 을(를) 원래 자리로 되돌립니다.\n다시 쓰이게 됩니다. 계속할까요?":
+    "Move {name} back to where it was?\nIt will be in use again. Continue?",
+  "{at} 에 허용함 · 허용할 때 판정: {was}": "Allowed {at} · verdict at the time: {was}",
+  "되돌렸습니다 — {path}": "Restored — {path}",
   "{name} 검사": "Scan {name}",
   "실시간 감시 켜짐 · {n}곳": "Live monitoring on · {n} location(s)",
   "폴더 {walked}곳 · {found}개 발견": "{walked} folders · {found} found",
