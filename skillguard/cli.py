@@ -146,6 +146,12 @@ def _diagnose() -> int:
     try:
         from . import rules, targets, engine, server     # noqa: F401
         print(f"  규칙 {len(rules.RULES)}개 읽음")
+        from . import feed, feedmatch
+        ver, entries = feed.current()
+        used, unused = feedmatch.coverage(entries)
+        print(f"  위험 목록 {len(entries)}건 중 {len(used)}건을 검사에 사용 (버전 {ver})")
+        for i in unused:
+            print(f"    쓰지 못하는 항목: {i}")
     except Exception as exc:
         ok = False
         print(f"  규칙 읽기 실패 — {exc!r}")
@@ -371,6 +377,8 @@ def main(argv=None) -> int:
         if not args.quiet:
             print(f"\r  변경된 것만 검사 — {stats['scanned']}개 다시 읽고, "
                   f"{stats['reused']}개는 지난 결과를 그대로 썼습니다.\n")
+        if stats.get("skipped") and not args.quiet:
+            print(f"  허용해 둔 {stats['skipped']}개는 건너뛰었습니다.\n")
         if stats["reused"] and not args.quiet:
             print("  (지난 결과를 쓴 항목은 보고서에 나오지 않습니다. "
                   "전부 보려면 --changed 없이 돌리세요.)\n")
@@ -413,7 +421,9 @@ def main(argv=None) -> int:
 
     if args.quarantine:
         for r in results:
-            if r.verdict == "사용 금지":
+            if r.verdict == "사용 금지" and not store.movable(r.target):
+                print(f"옮기지 않음 — {r.target} (설정 파일입니다. 문제가 된 서버 항목만 지우세요)")
+            elif r.verdict == "사용 금지":
                 try:
                     dest = store.quarantine(r.target)
                     print(f"격리함 — {r.target} → {dest}")

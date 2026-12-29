@@ -23,6 +23,7 @@ postmark-mcp 1.0.16, 커서 claude-code 2.1.313, GlassWorm — 셋 다
 """
 import hashlib
 import json
+import re
 import ssl
 import time
 import urllib.parse
@@ -33,6 +34,7 @@ from typing import Optional, Tuple
 from . import store
 
 LOCAL = store.HOME / "feed.json"
+BUNDLED = Path(__file__).parent / "feed_bundled.json"    # 배포본에 들어 있는 목록
 STATE = store.HOME / "feed-state.json"
 MAX_BYTES = 5 * 1024 * 1024
 TIMEOUT = 15
@@ -42,7 +44,10 @@ FIELDS = {
     "id": str, "kind": str, "name": str, "versions": list,
     "publisher": str, "severity": str, "what": str, "todo": str,
     "ref": str, "added": str,
+    # 한국어 화면용. 1.3.0 까지는 여기 없어서 받자마자 버려졌다
+    "what_ko": str, "todo_ko": str, "ref_ko": str,
 }
+MAX_TEXT = 2000              # 이름이 여럿 묶인 항목이 중간에 잘리지 않을 만큼
 KINDS = {"extension", "npm", "pypi", "skill", "plugin", "mcp"}
 # watch = 아직 확정되지 않은 이슈. 목록에는 올리되 판정은 내리지 않는다.
 SEVERITIES = {"critical", "high", "medium", "watch"}
@@ -80,7 +85,7 @@ def _clean(entries) -> list:
             if not isinstance(v, typ):
                 ok = False
                 break
-            row[k] = ([str(x)[:60] for x in v[:40]] if typ is list else str(v)[:400])
+            row[k] = ([str(x)[:60] for x in v[:40]] if typ is list else str(v)[:MAX_TEXT])
         if not ok or not row["id"] or not row["name"]:
             continue
         if row["kind"] not in KINDS or row["severity"] not in SEVERITIES:
@@ -207,8 +212,28 @@ def apply(base: str) -> Tuple[bool, str]:
 
 
 def load_entries() -> list:
-    """검사 엔진이 쓰는 목록."""
+    """검사 엔진이 쓰는 목록. 받은 것과 내장된 것 중 새 것을 쓴다.
+
+    내장본이 있어야 처음 켠 PC 나 인터넷이 막힌 PC 에서도 목록 전체로 검사한다."""
+    return current()[1]
+
+
+def _read(path: Path) -> Tuple[str, list]:
     try:
-        return json.loads(LOCAL.read_text("utf-8")).get("entries", [])
+        d = json.loads(path.read_text("utf-8"))
+        return str(d.get("feed_version", "")), _clean(d.get("entries"))
     except Exception:
-        return []
+        return "", []
+
+
+def _num(s: str) -> tuple:
+    return tuple(int(x) for x in re.findall(r"\d+", s))
+
+
+def current() -> Tuple[str, list]:
+    """(버전, 항목들)"""
+    lv, le = _read(LOCAL)
+    bv, be = _read(BUNDLED)
+    if le and (not be or _num(lv) > _num(bv)):
+        return lv, le
+    return (bv, be) if be else (lv, le)

@@ -53,7 +53,8 @@ def _win32():
             ("uVersion", wintypes.UINT), ("szInfoTitle", wintypes.WCHAR * 64),
             ("dwInfoFlags", wintypes.DWORD)]
 
-    WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_long, wintypes.HWND, wintypes.UINT,
+    # LRESULT 는 64비트 윈도우에서 64비트다. c_long 으로 두면 반환값이 잘린다
+    WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT,
                                  wintypes.WPARAM, wintypes.LPARAM)
 
     class WNDCLASS(ctypes.Structure):
@@ -66,6 +67,41 @@ def _win32():
     return ctypes, wintypes, NOTIFYICONDATA, WNDPROC, WNDCLASS
 
 
+def _declare(ctypes, wt, NID, WNDCLASS):
+    """부를 함수의 자료형을 전부 적는다.
+
+    안 적으면 ctypes 는 숫자를 32비트 int 로 넘긴다. 윈도우 11 은 메뉴 글자를
+    그릴 때 lParam 에 64비트 주소를 실어 보내는데, 그걸 DefWindowProcW 로
+    넘기다 오류가 나서 **메뉴가 빈칸으로 떴다** (1.3.0 까지)."""
+    u = ctypes.WinDLL("user32", use_last_error=True)
+    s = ctypes.WinDLL("shell32", use_last_error=True)
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    P, H, U, B, I = ctypes.POINTER, wt.HWND, wt.UINT, wt.BOOL, ctypes.c_int
+    LRESULT, UINT_PTR = ctypes.c_ssize_t, ctypes.c_size_t
+    for f, res, args in (
+            (u.DefWindowProcW, LRESULT, (H, U, wt.WPARAM, wt.LPARAM)),
+            (u.RegisterClassW, wt.ATOM, (P(WNDCLASS),)),
+            (u.CreateWindowExW, H, (wt.DWORD, wt.LPCWSTR, wt.LPCWSTR, wt.DWORD, I, I, I, I,
+                                    H, wt.HMENU, wt.HINSTANCE, wt.LPVOID)),
+            (u.DestroyWindow, B, (H,)),
+            (u.LoadImageW, wt.HANDLE, (wt.HINSTANCE, wt.LPCWSTR, U, I, I, U)),
+            (u.CreatePopupMenu, wt.HMENU, ()),
+            (u.AppendMenuW, B, (wt.HMENU, U, UINT_PTR, wt.LPCWSTR)),
+            (u.DestroyMenu, B, (wt.HMENU,)),
+            (u.TrackPopupMenu, B, (wt.HMENU, U, I, I, I, H, wt.LPVOID)),
+            (u.GetCursorPos, B, (P(wt.POINT),)),
+            (u.SetForegroundWindow, B, (H,)),
+            (u.PostMessageW, B, (H, U, wt.WPARAM, wt.LPARAM)),
+            (u.PostQuitMessage, None, (I,)),
+            (u.GetMessageW, I, (P(wt.MSG), H, U, U)),
+            (u.TranslateMessage, B, (P(wt.MSG),)),
+            (u.DispatchMessageW, LRESULT, (P(wt.MSG),)),
+            (s.Shell_NotifyIconW, B, (wt.DWORD, P(NID))),
+            (k.GetModuleHandleW, wt.HMODULE, (wt.LPCWSTR,))):
+        f.restype, f.argtypes = res, args
+    return u, s, k
+
+
 class WindowsTray:
     """윈도우 알림 영역 아이콘."""
 
@@ -73,8 +109,7 @@ class WindowsTray:
         self.app = app
         (self.ctypes, self.wintypes, self.NID,
          self.WNDPROC, self.WNDCLASS) = _win32()
-        self.u32 = self.ctypes.windll.user32
-        self.shell = self.ctypes.windll.shell32
+        self.u32, self.shell, self.k32 = _declare(self.ctypes, self.wintypes, self.NID, self.WNDCLASS)
         self.hwnd = None
         self.icon_normal = self.icon_alert = None
         self._proc = self.WNDPROC(self._wndproc)
@@ -84,6 +119,14 @@ class WindowsTray:
                                    LR_LOADFROMFILE | LR_DEFAULTSIZE)
 
     def _wndproc(self, hwnd, msg, wp, lp):
+        # 여기서 예외가 새면 윈도우가 기본 처리를 못 받아 화면이 깨진다
+        try:
+            self._handle(msg, wp, lp)
+        except Exception as exc:
+            store.log(f"트레이 오류 — {exc!r}")
+        return self.u32.DefWindowProcW(hwnd, msg, wp, lp)
+
+    def _handle(self, msg, wp, lp):
         if msg == MSG_ICON:
             if lp in (WM_LBUTTONUP, WM_LBUTTONDBLCLK):
                 self.app.open_window()
@@ -101,7 +144,6 @@ class WindowsTray:
                 self.app.quit()
         elif msg == WM_DESTROY:
             self.u32.PostQuitMessage(0)
-        return self.u32.DefWindowProcW(hwnd, msg, wp, lp)
 
     def _menu(self):
         m = self.u32.CreatePopupMenu()
@@ -118,6 +160,7 @@ class WindowsTray:
         cid = self.u32.TrackPopupMenu(m, TPM_RIGHTBUTTON | TPM_RETURNCMD,
                                       pt.x, pt.y, 0, self.hwnd, None)
         self.u32.DestroyMenu(m)
+        self.u32.PostMessageW(self.hwnd, 0, 0, 0)    # 다음에 메뉴가 바로 열리게 하는 관례
         if cid:
             self.u32.PostMessageW(self.hwnd, WM_COMMAND, cid, 0)
 
@@ -137,7 +180,7 @@ class WindowsTray:
 
     def start(self):
         cls = self.ctypes.create_unicode_buffer("SkillGuardTray")
-        hinst = self.ctypes.windll.kernel32.GetModuleHandleW(None)
+        hinst = self.k32.GetModuleHandleW(None)
         w = self.WNDCLASS()
         w.lpfnWndProc = self._proc
         w.hInstance = hinst
