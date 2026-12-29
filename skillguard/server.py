@@ -107,6 +107,17 @@ def _cached_row(path, kind, hit, idx):
     }
 
 
+def _skip_row(path, kind, row, idx):
+    """허용해 둬서 이번에 건너뛴 항목."""
+    return {
+        "i": -1 - idx, "name": path.name or str(path), "path": str(path),
+        "kind": _(kind), "group": targets.group_of(kind),
+        "verdict": "허용함", "was": row.get("verdict", ""), "allowed": row.get("at", ""),
+        "origin": "", "tag": "allowed", "who": "", "crit": 0, "high": 0,
+        "score": 0, "strong": 0, "weak": 0,
+    }
+
+
 def run_scan(group=None, deep=False, incremental=False, pick_path="", pick_kind="",
              drives=None):
     """백그라운드에서 검사를 돌린다.
@@ -175,7 +186,7 @@ def run_scan(group=None, deep=False, incremental=False, pick_path="", pick_kind=
                 J.done = i
                 J.where = str(res.target)
                 J.results.append(res)
-                J.rows.append(_row(res, len(J.rows)))
+                J.rows.append(_row(res, len(J.results) - 1))
 
         def on_reuse(path, kind, hit):
             with J.lock:
@@ -183,9 +194,15 @@ def run_scan(group=None, deep=False, incremental=False, pick_path="", pick_kind=
                 J.rows.append(_cached_row(path, kind, hit, len(J.rows)))
                 J.done = J.reused + len([r for r in J.results])
 
+        def on_skip(path, kind, row, i, total):
+            with J.lock:
+                J.done = i
+                J.rows.append(_skip_row(path, kind, row, len(J.rows)))
+
         _res, stats = targets.scan_many(
             items, CONF.get("allow", {}), should_stop=lambda: J.stop,
-            on_one=on_one, incremental=incremental, on_reuse=on_reuse)
+            on_one=on_one, incremental=incremental, on_reuse=on_reuse,
+            on_skip=on_skip)
         with J.lock:
             if incremental:
                 J.note = (f"변경된 것만 검사 — {stats['scanned']}개 다시 읽고 "
@@ -266,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 from . import feed as _feed
                 st = _feed.state()
-                fv = st.get("feed_version", "")
+                fv = _feed.current()[0]            # 아직 안 받았으면 내장된 목록의 버전
                 fat = (st.get("applied_at", "") or "")[:10]
                 fcnt = int(st.get("count", 0) or 0)
                 upd = {"newer": bool(st.get("app_newer")),
@@ -296,6 +313,14 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/progress":
             since = int(qs.get("since", ["0"])[0] or 0)
             return self._send(200, JOB.snapshot(since))
+
+        if p == "/api/vault":
+            return self._send(200, {
+                "quarantine": store.list_quarantine(),
+                "allowed": sorted(({"path": r.get("path", k), "name": r.get("name", ""), "at": r.get("at", ""),
+                                    "was": r.get("verdict", ""), "exists": Path(r.get("path", k)).exists()}
+                                   for k, r in store.load_allowed().items() if isinstance(r, dict)),
+                                  key=lambda x: x["at"], reverse=True)})
 
         if p == "/api/detail":
             i = int(qs.get("i", ["-1"])[0])
@@ -445,9 +470,39 @@ class Handler(BaseHTTPRequestHandler):
                 res = JOB.results[i]
             try:
                 dest = store.quarantine(res.target)
+                store.log(f"수동 격리 {res.target} → {dest}")
                 return self._send(200, {"moved": str(dest)})
+            except ValueError as exc:
+                return self._send(200, {"error": _(str(exc))})
             except Exception as exc:
                 return self._send(500, {"error": repr(exc)})
+
+        if p == "/api/restore":
+            try:
+                dest = store.restore(str(body.get("id") or ""))
+                store.log(f"격리 되돌림 {dest}")
+                return self._send(200, {"restored": str(dest)})
+            except ValueError as exc:
+                return self._send(200, {"error": _(str(exc))})
+            except Exception as exc:
+                return self._send(500, {"error": repr(exc)})
+
+        if p == "/api/allow":
+            i = int(body.get("i", -1))
+            with JOB.lock:
+                if not (0 <= i < len(JOB.results)):
+                    return self._send(404, {"error": "no such item"})
+                res = JOB.results[i]
+            try:
+                row = store.allow_item(res)
+                return self._send(200, {"allowed": row["at"]})
+            except ValueError as exc:
+                return self._send(200, {"error": _(str(exc))})
+            except Exception as exc:
+                return self._send(500, {"error": repr(exc)})
+
+        if p == "/api/disallow":
+            return self._send(200, {"ok": store.disallow(str(body.get("path") or ""))})
 
         return self._send(404, {"error": "not found"})
 
@@ -456,6 +511,8 @@ def _detail(res):
     from .explain import build as build_story
     out = {"name": res.target.name, "path": str(res.target),
            "verdict": res.verdict, "score": res.score,
+           "movable": store.movable(res.target),
+           "confirmed": any(f.rule_id == "IOC-01" for f in res.findings),
            "origins": [], "entries": [], "chain": [], "findings": [],
            "notes": [_(n) for n in res.notes],
            "gaps": [f"{_(w)} ({c})" for w, c in (res.gaps or {}).items()]}

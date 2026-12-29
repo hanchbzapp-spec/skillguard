@@ -7,6 +7,40 @@ MINOR when a feature is added. PATCH for fixes to what is already there.
 The threat list has its own version (`YYYY.MM.DD.n`) and refreshes on its own.
 It is not listed here.
 
+## 1.3.1 — 2026-12-29
+
+### Fixed
+- Only editor extensions were being checked against the threat list. Entries
+  for npm, PyPI, MCP servers, skills and plugins were downloaded and then not
+  used, so a known-bad version could come back as "Review suggested". All 47
+  entries are now matched. If you ran 1.3.0 or earlier, please scan again.
+- Extension entries that list several names (for example the sixteen fake
+  Solidity extensions) never matched. They do now.
+- The published index carried a hash that did not match the list, so the app
+  refused every update of it. The two are generated together again.
+- A new threat list now clears cached results. Before, an item scanned last
+  week kept its old result until the file itself changed.
+
+- The tray menu opened with blank lines on 64-bit Windows. Its text shows again.
+- The Quarantine button in the sidebar did nothing. It now opens the list.
+- Settings files are never moved to quarantine. Moving one took every other
+  server in it away and could break the AI app that owns it.
+
+### Added
+- Allow an item you have judged safe and later scans skip it. This covers the
+  exact contents you allowed, not the name: if anything in it changes, or it
+  is later confirmed malicious, it is scanned and reported again.
+- Restore an item from quarantine to where it was. It never overwrites.
+- The list is checked in MCP configs (including per-project servers in
+  `.claude.json`, and VS Code's `servers`), dependency and lock files, install
+  commands inside skills, skill and plugin names, and VS Code, Cursor and
+  Docker MCP versions.
+- "Name match": the name is on the list but the version cannot be confirmed.
+  It is flagged for checking and never blocked.
+- A copy of the list ships inside the zip, so the first scan works offline.
+- `tests/` runs every entry of the list through the scanner.
+- `--diagnose` shows how many entries of the list are in use.
+
 ## 1.3.0 — 2026-12-21
 
 ### Added

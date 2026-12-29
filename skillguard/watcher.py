@@ -151,7 +151,13 @@ class Watcher:
         for key, (tgt, kind, notes) in units.items():
             if not tgt.exists():
                 continue
+            how, row = store.allowed(tgt)
+            if how == "skip":
+                self.on_event("info", f"{tgt.name} — 허용해 둔 항목이라 건너뜀")
+                continue
             res = scan_path(tgt, kind, allow)
+            if how == "recheck" and store.still_allowed(res, row):
+                continue
             self.scans += 1
             detail = ", ".join(notes[:3]) + (f" 외 {len(notes)-3}건" if len(notes) > 3 else "")
             base = store.load_baseline().get(str(tgt))
@@ -163,7 +169,7 @@ class Watcher:
                 store.log(f"경고 {tgt} · {res.verdict} · {detail}")
                 self.on_event("alert", f"{tgt.name} — {res.verdict} ({detail})")
                 self.on_alert(res, why)
-                if conf.get("auto_quarantine") and res.verdict == "사용 금지":
+                if conf.get("auto_quarantine") and res.verdict == "사용 금지" and store.movable(tgt):
                     try:
                         dest = store.quarantine(tgt)
                         store.log(f"자동 격리 {tgt} → {dest}")

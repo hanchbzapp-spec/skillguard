@@ -35,12 +35,20 @@ def rules_version() -> str:
     """규칙이 바뀌면 캐시를 통째로 버리기 위한 값."""
     h = hashlib.sha256()
     here = Path(__file__).parent
-    for name in ("rules.py", "engine.py", "knownbad.py"):
+    for name in ("rules.py", "engine.py", "knownbad.py", "feedmatch.py"):
         f = here / name
         try:
             h.update(f.read_bytes())
         except OSError:
             h.update(name.encode())
+    # 위험 목록이 바뀌어도 버린다. 어제 '이상 없음' 이던 것이 오늘 목록에 오를 수 있다
+    try:
+        from .feed import current
+        ver, entries = current()
+        h.update(ver.encode())
+        h.update(json.dumps(entries, sort_keys=True, ensure_ascii=False).encode())
+    except Exception:
+        pass
     return h.hexdigest()[:12]
 
 

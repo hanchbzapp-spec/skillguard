@@ -8,9 +8,10 @@ const VERDICT = {
   "확인 후 사용": { cls: "warn", dots: "●●○", key: "warn" },
   "검토 권장":   { cls: "info", dots: "●○○", key: "info" },
   "이상 없음":   { cls: "ok",   dots: "○○○", key: "ok"   },
+  "허용함":     { cls: "ok",   dots: "✓",   key: "skip" },
 };
 const LABEL = { "사용 금지": "사용 금지", "확인 후 사용": "확인 필요",
-                "검토 권장": "참고만", "이상 없음": "걸린 것 없음" };
+                "검토 권장": "참고만", "이상 없음": "걸린 것 없음", "허용함": "허용 · 건너뜀" };
 // 판정값(열쇠)은 서버와 주고받는 내부 값이라 그대로 둔다. 화면에 나갈 때만 옮긴다.
 const label = v => T(LABEL[v] || v);
 const GROUPNAME = {};
@@ -91,7 +92,7 @@ $("#btn-report").onclick = $("#btn-report2").onclick = () => {
 };
 
 function show(which) {
-  ["empty", "running", "results", "settings"].forEach(id =>
+  ["empty", "running", "results", "settings", "vault"].forEach(id =>
     $("#" + id).classList.toggle("hide", id !== which));
 }
 
@@ -199,7 +200,7 @@ function poll() {
 }
 
 function tally() {
-  const c = { bad: 0, warn: 0, info: 0, ok: 0 };
+  const c = { bad: 0, warn: 0, info: 0, ok: 0, skip: 0 };
   rows.forEach(r => { const v = VERDICT[r.verdict]; if (v) c[v.key]++; });
   $("#t-bad").textContent = c.bad; $("#t-warn").textContent = c.warn;
   $("#t-info").textContent = c.info; $("#t-ok").textContent = c.ok;
@@ -217,10 +218,10 @@ function finish(p) {
   $("#r-title").textContent = c.bad ? T("확인이 필요한 항목이 있습니다") : T("검사를 마쳤습니다");
   const chips = $("#chips"); chips.innerHTML = "";
   mkChip(chips, null, T("전체 ") + rows.length, "all");
-  [["사용 금지", "bad"], ["확인 후 사용", "warn"], ["검토 권장", "info"], ["이상 없음", "ok"]]
+  [["사용 금지", "bad"], ["확인 후 사용", "warn"], ["검토 권장", "info"], ["이상 없음", "ok"], ["허용함", "skip"]]
     .forEach(([v, k]) => { if (c[k]) mkChip(chips, v, `${VERDICT[v].dots} ${label(v)} ${c[k]}`, k); });
   draw();
-  $("#btn-report").disabled = $("#btn-quar").disabled = false;
+  $("#btn-report").disabled = false; loadVault();
   $("#sidenote").textContent = "";
   $("#btn-report2").classList.add("flash");
   show("results");
@@ -235,7 +236,7 @@ function mkChip(box, verdict, text, cls) {
 }
 function finishChips() {
   [...$("#chips").children].forEach((b, i) => {
-    const v = i === 0 ? null : ["사용 금지", "확인 후 사용", "검토 권장", "이상 없음"]
+    const v = i === 0 ? null : ["사용 금지", "확인 후 사용", "검토 권장", "이상 없음", "허용함"]
       .filter(x => rows.some(r => r.verdict === x))[i - 1];
     b.setAttribute("aria-pressed", String(filter === v));
   });
@@ -245,8 +246,9 @@ function draw() {
   const list = $("#list"); list.innerHTML = "";
   const groups = [["user", T("직접 추가"), T("실제로 고른 것 — 여기를 먼저")],
                   ["mixed", T("앱 설정 파일"), T("파일은 앱이 쓰지만 MCP 서버는 내가 넣은 것")],
-                  ["vendor", T("제조사 기본"), T("도구를 깔면 딸려오는 것")]];
-  const order = { "사용 금지": 0, "확인 후 사용": 1, "검토 권장": 2, "이상 없음": 3 };
+                  ["vendor", T("제조사 기본"), T("도구를 깔면 딸려오는 것")],
+                  ["allowed", T("허용함"), T("내용이 그대로라 검사를 건너뛴 것")]];
+  const order = { "사용 금지": 0, "확인 후 사용": 1, "검토 권장": 2, "이상 없음": 3, "허용함": 4 };
   groups.forEach(([tag, name, hint]) => {
     const items = rows.filter(r => r.tag === tag && (!filter || r.verdict === filter))
       .sort((a, b) => (order[a.verdict] - order[b.verdict]) || (b.score - a.score));
@@ -277,7 +279,7 @@ function mkRow(r) {
   b.querySelector(".s").textContent =
     r.crit || r.high ? TF("치명 {crit} · 높음 {high}", { crit: r.crit, high: r.high })
                      : (r.weak ? TF("참고 {weak}", { weak: r.weak }) : "—");
-  b.onclick = () => { selected = r.i; openDetail(r.i); draw(); };
+  b.onclick = () => { selected = r.i; r.allowed ? openAllowed(r) : openDetail(r.i); draw(); };
   return b;
 }
 
@@ -332,14 +334,39 @@ function openDetail(i) {
     }
     if (d.verdict !== "이상 없음") {
       const act = document.createElement("div"); act.className = "dact";
+      const ok = document.createElement("button");
+      ok.className = "ghost"; ok.textContent = T("허용하고 다음부터 건너뛰기");
+      ok.onclick = () => {
+        // 확정된 악성은 한 번 더 분명히 묻는다. 결정은 사람이 한다
+        const ask = d.confirmed
+          ? T("이 항목은 공개 보고된 악성과 일치합니다.\n허용하면 다음 검사부터 알리지 않습니다.\n\n정말 허용할까요?")
+          : T("다음 검사부터 이 항목을 건너뜁니다.\n내용이 바뀌거나 새로 악성으로 확정되면 다시 알립니다.\n\n허용할까요?");
+        if (!confirm(TF("{name}", { name: d.name }) + "\n\n" + ask)) return;
+        api("/api/allow", { method: "POST", body: JSON.stringify({ i }) }).then(r => {
+          if (!r.allowed) { alert(r.error || T("허용하지 못했습니다.")); return; }
+          const row = rows.find(x => x.i === i);
+          if (row) Object.assign(row, { was: row.verdict, verdict: "허용함", tag: "allowed", allowed: r.allowed });
+          refresh(); if (row) openAllowed(row);
+        });
+      };
       const q = document.createElement("button");
       q.className = "danger"; q.textContent = T("격리하기");
       q.onclick = () => {
         if (!confirm(TF("{name} 을(를) 격리 폴더로 옮깁니다.\n삭제하지 않습니다.\n\n계속할까요?", { name: d.name }))) return;
         api("/api/quarantine", { method: "POST", body: JSON.stringify({ i }) })
-          .then(r => { q.disabled = true; q.textContent = r.moved ? T("격리함으로 옮김") : T("격리 실패"); });
+          .then(r => {
+            q.disabled = true; q.textContent = r.moved ? T("격리함으로 옮김") : T("격리 실패");
+            if (!r.moved) { if (r.error) alert(r.error); return; }
+            ok.remove(); rows = rows.filter(x => x.i !== i); refresh();
+          });
       };
-      act.appendChild(q); el.appendChild(act);
+      if (d.movable) act.appendChild(q);
+      else {
+        const why = document.createElement("p"); why.className = "setnote";
+        why.textContent = T("여러 항목이 함께 든 파일이라 통째로 격리하지 않습니다. 위에 나온 서버 항목만 설정에서 지우세요.");
+        el.appendChild(why);
+      }
+      act.appendChild(ok); el.appendChild(act);
     }
   });
 }
@@ -351,6 +378,67 @@ function sec(el, title, items) {
   items.forEach(t => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
   el.appendChild(ul);
 }
+
+
+/* ── 허용 · 격리함 ───────────────────────────────────────────
+   허용은 '이 이름' 이 아니라 '지금 이 내용' 에 대한 것이다. store.py 참고. */
+function refresh() {
+  const c = tally();
+  const chips = $("#chips"); chips.innerHTML = "";
+  if (filter && !rows.some(r => r.verdict === filter)) filter = null;
+  mkChip(chips, null, T("전체 ") + rows.length, "all");
+  [["사용 금지", "bad"], ["확인 후 사용", "warn"], ["검토 권장", "info"], ["이상 없음", "ok"], ["허용함", "skip"]]
+    .forEach(([v, k]) => { if (c[k]) mkChip(chips, v, `${VERDICT[v].dots} ${label(v)} ${c[k]}`, k); });
+  draw(); loadVault();
+}
+
+function openAllowed(r) {
+  const el = $("#detail"); el.innerHTML = "";
+  const h = document.createElement("h2"); h.textContent = r.name; el.appendChild(h);
+  const p = document.createElement("p"); p.className = "dpath"; p.textContent = r.path; el.appendChild(p);
+  const n = document.createElement("p"); n.className = "setnote";
+  n.textContent = TF("{at} 에 허용함 · 허용할 때 판정: {was}", { at: r.allowed, was: label(r.was) });
+  el.appendChild(n);
+  const act = document.createElement("div"); act.className = "dact";
+  const b = document.createElement("button"); b.className = "ghost"; b.textContent = T("허용 해제");
+  b.onclick = () => api("/api/disallow", { method: "POST", body: JSON.stringify({ path: r.path }) }).then(() => {
+    b.disabled = true; b.textContent = T("해제함 — 다음 검사부터 다시 봅니다"); loadVault();
+  });
+  act.appendChild(b); el.appendChild(act);
+}
+
+function vaultRow(box, title, sub, word, act) {
+  const li = document.createElement("li");
+  const s = document.createElement("span"); s.textContent = title;
+  const i = document.createElement("small"); i.textContent = sub; s.appendChild(i);
+  const b = document.createElement("button"); b.className = "rm"; b.textContent = word;
+  b.onclick = () => { b.disabled = true; act().finally(() => { b.disabled = false; }); };
+  li.append(s, b); box.appendChild(li);
+}
+
+function loadVault() {
+  return api("/api/vault").then(v => {
+    $("#c-vault").textContent = v.quarantine.length + v.allowed.length || "";
+    const q = $("#quarlist"), a = $("#allowlist"); q.innerHTML = a.innerHTML = "";
+    const none = box => { const li = document.createElement("li"); li.className = "muted"; li.textContent = T("비어 있습니다."); box.appendChild(li); };
+    if (!v.quarantine.length) none(q);
+    if (!v.allowed.length) none(a);
+    v.quarantine.forEach(x => vaultRow(q, x.name, `${x.at} · ${x.path}`, T("되돌리기"), () => {
+      if (!confirm(TF("{name} 을(를) 원래 자리로 되돌립니다.\n다시 쓰이게 됩니다. 계속할까요?", { name: x.name }))) return Promise.resolve();
+      return api("/api/restore", { method: "POST", body: JSON.stringify({ id: x.id }) }).then(r => {
+        $("#vaultmsg").textContent = r.restored ? TF("되돌렸습니다 — {path}", { path: r.restored }) : (r.error || "");
+        return loadVault();
+      });
+    }));
+    v.allowed.forEach(x => vaultRow(a, x.name, `${x.at} · ${label(x.was)} · ${x.path}`, T("허용 해제"), () =>
+      api("/api/disallow", { method: "POST", body: JSON.stringify({ path: x.path }) }).then(() => {
+        $("#vaultmsg").textContent = T("해제함 — 다음 검사부터 다시 봅니다"); return loadVault();
+      })));
+  }).catch(() => {});
+}
+
+$("#btn-quar").onclick = () => { $("#vaultmsg").textContent = ""; loadVault().then(() => { markNav("#btn-quar"); show("vault"); }); };
+loadVault();
 
 
 /* ── 폴더·파일 직접 검사 ─────────────────────────────────────

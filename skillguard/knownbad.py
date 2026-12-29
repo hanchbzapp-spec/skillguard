@@ -62,54 +62,32 @@ PKG_HITS = [
 ]
 
 
-_FEED_CACHE = {"at": 0.0, "sigs": [], "lang": ""}
+_INDEX = {"at": 0.0, "ix": None}
 
 
-def _feed_sigs() -> List[Sig]:
-    """내려받은 위험 정보. 내장 목록과 같은 모양으로 바꿔서 합친다.
-
-    데이터일 뿐이라 실행되지 않는다. 모양이 안 맞는 항목은 버린다."""
+def feed_index():
+    """받은 위험 목록 전체를 대조용으로 풀어 둔 것. 목록이 바뀔 수 있어 1분마다 새로 본다."""
     import time as _t
-    out = []
-    # 위험 정보는 영어가 기본이고 한국어가 *_ko 에 같이 온다.
-    # 화면 언어에 맞는 쪽을 고른다 — 없으면 영어로 떨어진다.
+    from .feedmatch import Index
+    if _INDEX["ix"] is None or _t.time() - _INDEX["at"] > 60:
+        try:
+            from .feed import load_entries
+            _INDEX["ix"] = Index(load_entries())
+        except Exception:
+            _INDEX["ix"] = Index([])
+        _INDEX["at"] = _t.time()
+    return _INDEX["ix"]
+
+
+def feed_text(entry: dict, key: str) -> str:
+    """항목의 설명을 화면 언어에 맞춰 고른다."""
     try:
         from . import i18n
-        ko = (i18n.lang() == "ko")
+        if i18n.lang() == "ko" and entry.get(key + "_ko"):
+            return entry[key + "_ko"]
     except Exception:
-        ko = False
-
-    def pick(e, key):
-        if ko:
-            v = e.get(key + "_ko")
-            if v:
-                return v
-        return e.get(key, "")
-
-    if _t.time() - _FEED_CACHE["at"] < 60 and _FEED_CACHE["lang"] == ("ko" if ko else "en"):
-        return _FEED_CACHE["sigs"]
-
-    try:
-        from .feed import load_entries
-        for e in load_entries():
-            try:
-                out.append(Sig(kind=e["kind"], ident=str(e["name"]).lower(),
-                               versions=tuple(e.get("versions") or ()),
-                               what=pick(e, "what"), todo=pick(e, "todo"),
-                               ref=pick(e, "ref"),
-                               severity=e.get("severity") or "critical"))
-            except Exception:
-                continue
-    except Exception:
-        out = []
-    _FEED_CACHE["at"] = _t.time()
-    _FEED_CACHE["lang"] = "ko" if ko else "en"
-    _FEED_CACHE["sigs"] = out
-    return out
-
-
-def all_sigs() -> List[Sig]:
-    return SIGS + _feed_sigs()
+        pass
+    return entry.get(key, "")
 
 
 def _norm(s: str) -> str:
@@ -122,7 +100,7 @@ def check_extension(publisher: str, name: str, folder: str, version: str) -> Opt
     folder_l = _norm(folder)
     ver = _norm(version)
 
-    for s in all_sigs():
+    for s in SIGS:          # 받은 목록은 feedmatch 가 따로 본다
         if s.kind != "extension":
             continue
         if ident and _norm(s.ident) == ident or folder_l.startswith(_norm(s.ident) + "-"):

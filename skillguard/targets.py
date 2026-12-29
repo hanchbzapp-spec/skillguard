@@ -16,7 +16,7 @@ GROUPS = [
     ("agent",     "에이전트·커맨드", ("agent", "command", "출력 스타일", "규칙", "프롬프트")),
     ("plugin",    "플러그인",       ("plugin",)),
     ("mcp",       "MCP·설정",      ("mcp-config", "hook")),
-    ("extension", "IDE 확장",      ("extension",)),
+    ("extension", "IDE 확장",      ("extension", "app")),
 ]
 GROUP_OF = {k: gid for gid, _, kinds in GROUPS for k in kinds}
 GROUP_NAME = {gid: name for gid, name, _ in GROUPS}
@@ -100,6 +100,7 @@ def config_files(roots: List[Path]) -> List[Path]:
         _home() / ".codeium" / "windsurf" / "mcp_config.json",
         _home() / ".codex" / "config.toml",
         _home() / ".gemini" / "settings.json",
+        _appdata() / "Code" / "User" / "mcp.json",
     ]
     for r in roots:
         cands += [
@@ -130,6 +131,43 @@ def extension_dirs() -> List[Path]:
         if base.is_dir():
             out.append(base)
     return out
+
+
+def app_targets() -> List[Path]:
+    """위험 목록이 '버전' 을 묻는 프로그램 본체. 버전이 적힌 파일 하나만 본다."""
+    local = Path(os.environ.get("LOCALAPPDATA", _home() / "AppData" / "Local")) / "Programs"
+    pf = Path(os.environ.get("ProgramFiles", "C:/Program Files"))
+    mac = Path("/Applications")
+    out = []
+    for base, name in ((local, "Microsoft VS Code"), (pf, "Microsoft VS Code"), (local, "cursor"), (pf, "cursor")):
+        d = base / name
+        try:
+            if d.is_dir():
+                out += [p for p in [d / "resources" / "app" / "package.json",
+                                    *d.glob("*/resources/app/package.json")] if p.is_file()]
+        except OSError:
+            continue
+    for p in (mac / "Visual Studio Code.app", mac / "Cursor.app"):
+        out.append(p / "Contents" / "Resources" / "app" / "package.json")
+    for base in (_home() / ".docker" / "cli-plugins", pf / "Docker" / "cli-plugins",
+                 pf / "Docker" / "Docker" / "resources" / "cli-plugins"):
+        for n in ("docker-mcp", "docker-sandbox"):
+            out += [base / n, base / f"{n}.exe"]
+    ok = []
+    for p in out:
+        try:
+            if p.is_file():
+                ok.append(p)
+        except OSError:
+            continue
+    return ok
+
+
+def app_id(p: Path) -> str:
+    s = str(p).replace("\\", "/").lower()
+    if "docker" in p.name.lower():
+        return p.stem.lower()
+    return "cursor" if "/cursor" in s else "vscode"
 
 
 def project_roots(conf: dict = None) -> List[Path]:
@@ -244,6 +282,9 @@ def enumerate_targets(conf: dict = None) -> List[Tuple[Path, str]]:
                     add(child, "extension")
         except OSError:
             pass
+
+    for p in app_targets():
+        add(p, "app")
     return out
 
 
@@ -531,6 +572,10 @@ def sweep(roots=None, on_progress=None, should_stop=None, skip_system=True,
     walker = Walker(on_dir, should_stop=should_stop, workers=workers,
                     skip=SWEEP_SKIP if skip_system else set())
 
+    if roots is None:
+        for p in app_targets():
+            add(p, "app")
+
     if roots is not None:
         plan = [("지정한 자리", [Path(r) for r in roots], "")]
     else:
@@ -557,7 +602,7 @@ sweep.last_workers = 0
 
 
 def scan_many(items, allow=None, should_stop=None, on_one=None, workers=None,
-              incremental=False, on_reuse=None):
+              incremental=False, on_reuse=None, on_skip=None):
     """검사 대상 여러 개를 동시에 읽는다.
 
     파일을 읽는 동안은 디스크를 기다리므로 스레드가 효과가 있다.
@@ -565,6 +610,8 @@ def scan_many(items, allow=None, should_stop=None, on_one=None, workers=None,
 
     incremental=True 면 지난번 이후 바뀌지 않은 대상은 저장된 결과를
     그대로 쓴다. 빠르지만 mtime 위조에 약하다 — cache.py 의 설명 참고.
+
+    사람이 허용해 둔 것은 내용이 그대로면 건너뛴다 — store.py 의 '허용' 참고.
     """
     from concurrent.futures import ThreadPoolExecutor
     from .engine import scan_path
@@ -572,7 +619,10 @@ def scan_many(items, allow=None, should_stop=None, on_one=None, workers=None,
 
     items = list(items)
     if not items:
-        return [], {}
+        return [], {"scanned": 0, "reused": 0, "skipped": 0, "reuse_items": []}
+    from . import store as _store
+    allow_list = _store.load_allowed()
+    skipped = []
 
     prev = _cache.load() if incremental else {}
     fps = {}
@@ -595,7 +645,19 @@ def scan_many(items, allow=None, should_stop=None, on_one=None, workers=None,
         if should_stop and should_stop():
             return None
         try:
-            res = scan_path(path, kind, allow or {})
+            how, row = _store.allowed(path, allow_list) if allow_list else ("", {})
+            res = None if how == "skip" else scan_path(path, kind, allow or {})
+            if how == "skip" or (how == "recheck" and _store.still_allowed(res, row)):
+                with lock:
+                    done[0] += 1
+                    skipped.append((path, kind))
+                    if on_skip:
+                        on_skip(path, kind, row, done[0], total)
+                return None
+            if how == "changed":
+                res.note("전에 허용했지만 그 뒤 내용이 바뀌어 다시 검사했습니다.")
+            elif how == "recheck":
+                res.note("전에 허용했지만 그 뒤 악성으로 확정돼 다시 알립니다.")
         except Exception:
             return None
         with lock:
@@ -619,7 +681,7 @@ def scan_many(items, allow=None, should_stop=None, on_one=None, workers=None,
                 merged[key] = dict(_cache.summarize(r), qfp=fp)
         _cache.save(merged)
 
-    return results, {"scanned": len(results), "reused": len(reused),
+    return results, {"scanned": len(results), "reused": len(reused), "skipped": len(skipped),
                      "reuse_items": reused}
 
 

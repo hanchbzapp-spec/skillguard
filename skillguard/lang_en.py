@@ -548,5 +548,23 @@ WORDS = {
     "사용자 지정": "Chosen by you",
     "skill": "skill", "plugin": "plugin", "extension": "extension",
     "agent": "agent", "command": "command", "mcp-config": "MCP config", "hook": "hook",
+    "위험 목록에 있는 이름과 같지만 악성 여부는 확정하지 못했습니다 — {what}":
+        "Same name as an entry on the threat list, but not confirmed malicious — {what}",
+    "최근 보안 이슈로 거론되는 항목입니다 (확정 아님) — {what}": "Reported as a recent security issue, not confirmed malicious — {what}",
+    "주시 중": "Watch",
+    "출처를 확인하고 필요하면 잠시 사용을 미루세요.": "Check the source, and hold off using it for now if in doubt.",
+    "악성 버전": "malicious versions", "이름 일치": "Name match",
+    "app": "app",
+    "설정 파일이라 통째로 옮기지 않습니다. 문제가 된 서버 항목만 지우세요.":
+        "This is a settings file, so it is not moved as a whole. Remove only the server that was flagged.",
+    "격리함에 없는 항목입니다.": "That item is not in quarantine.",
+    "원래 자리에 같은 이름이 이미 있어 되돌리지 않았습니다.":
+        "Not restored: something with the same name is already there.",
+    "파일이 너무 많거나 커서 내용을 기억해 둘 수 없습니다. 이 항목은 매번 검사합니다.":
+        "Too large to remember its contents, so it will be scanned every time.",
+    "전에 허용했지만 그 뒤 내용이 바뀌어 다시 검사했습니다.":
+        "You allowed this before, but its contents have changed since, so it was scanned again.",
+    "전에 허용했지만 그 뒤 악성으로 확정돼 다시 알립니다.":
+        "You allowed this before, but it has since been confirmed malicious.",
     "출력 스타일": "output style", "규칙": "rule", "프롬프트": "prompt",
 }

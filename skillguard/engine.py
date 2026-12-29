@@ -10,7 +10,8 @@ from typing import Dict, List, Optional
 from urllib.parse import unquote_plus, urlsplit
 
 from .i18n import t as _, tf
-from .knownbad import check_extension, check_package
+from . import feedmatch as FM
+from .knownbad import check_extension, check_package, feed_index, feed_text
 from .vendors import classify as classify_origin, label as origin_label
 from .rules import RULES, SEV_SCORE, SEV_KO, SEV_ORDER, ALWAYS_FULL, EXEC_ONLY_FULL
 
@@ -68,7 +69,7 @@ SECRET_KEY_RX = re.compile(
     r"authorization|(?:^|[-_])auth(?:$|[-_])|bearer|password|passwd|secret|token|api[-_ ]?key|credential|(?:^|[-_])cookie$", re.I)
 PLACEHOLDER_RX = re.compile(
     r"^(?:\$\{[^{}]+\}|\$env:[\w]+|\$[\w]+|%[\w]+%|\{\{[^{}]+\}\}|<[^<>]+>|xxx+|your[-_ ]?\w*|changeme|placeholder|\.\.\.|)$", re.I)
-PINNED_PKG_RX = re.compile(r"^(?:@[^\s/@]+/)?[^\s/@]+@\d+\.\d+\.\d+(?:[-+][\w.-]+)?$")
+PINNED_PKG_RX = re.compile(r"^(?:@[^\s/@]+/)?[^\s/@=]+(?:@|==)\d+\.\d+(?:\.\d+)*(?:[-+][\w.-]+)?$")
 SUSPECT_HOST_RX = re.compile(
     r"(webhook\.site|pipedream\.net|requestbin|pastebin\.com|paste\.ee|hastebin|transfer\.sh|0x0\.st"
     r"|ngrok|trycloudflare|serveo\.net|api\.telegram\.org|discord(?:app)?\.com/api/webhooks"
@@ -392,7 +393,108 @@ def _literal_secret(obj) -> bool:
     return False
 
 
-def inspect_server(res: Result, server, where: str):
+def add_feed(res: Result, matches, where: str, line: int = 0, excerpt: str = "", skip=()):
+    """받은 위험 목록과 맞은 것을 탐지로 올린다. 등급 규칙은 feedmatch 첫머리에 있다."""
+    seen = {(f.rule_id, f.msg) for f in res.findings if f.rule_id.startswith("IOC-")}
+    for spec, how, what in matches:
+        e = spec.entry
+        if str(e.get("name", "")).lower() in skip:
+            continue
+        sev = e.get("severity") or "critical"
+        why, todo, ref = feed_text(e, "what"), feed_text(e, "todo"), feed_text(e, "ref")
+        if sev == "watch":
+            rid, cat, lv = "IOC-02", "주시 중", "low"
+            msg = tf("최근 보안 이슈로 거론되는 항목입니다 (확정 아님) — {what}", what=f"[{what}] {why}")
+        elif how == FM.HIT:
+            rid, cat = "IOC-01", "알려진 악성"
+            lv = "high" if sev == "medium" else "critical"
+            msg = tf("공개 보고된 악성 버전과 일치합니다 — {what}", what=f"[{what}] {why}")
+        else:
+            rid, cat = "IOC-03", "이름 일치"
+            lv = "high" if spec.ch == "key" else "medium"
+            bad = ", ".join(str(v) for v in (e.get("versions") or [])[:6])
+            msg = tf("위험 목록에 있는 이름과 같지만 악성 여부는 확정하지 못했습니다 — {what}",
+                     what=f"[{what}] {why}" + (f" ({_('악성 버전')}: {bad})" if bad else ""))
+        if (rid, msg) in seen:
+            continue
+        seen.add((rid, msg))
+        res.add(Finding(rid, cat, lv, msg, todo or _("출처를 확인하고 필요하면 잠시 사용을 미루세요."),
+                        ref, where, line, excerpt))
+
+
+def feed_scan_text(res: Result, rel: str, text: str):
+    """본문에 적힌 설치 명령·의존성 목록·흔적을 위험 목록과 대조한다."""
+    ix = feed_index()
+    for eco, name, spec in FM.packages_in_manifest(rel, text):
+        add_feed(res, FM.match_package(ix, eco, name, spec), rel)
+    # 앱 상태 파일에는 지난 대화가, 보안 문서에는 인용한 공격 명령이 들어 있다
+    if VENDOR_STATE_RX.search(rel.replace("\\", "/")) or is_minified(rel, text) or is_security_doc(rel, text):
+        return
+    doc = is_doc_path(rel)
+    for eco, name, spec, pos in FM.packages_in_text(text):
+        ms = [m for m in FM.match_package(ix, eco, name, spec) if m[1] == FM.HIT or not doc]
+        if ms:
+            ln = line_no(text, pos)
+            add_feed(res, ms, rel, ln, mask(text.splitlines()[ln - 1]))
+    for spec, how, what, pos in FM.match_text(ix, text):
+        ln = line_no(text, pos)
+        add_feed(res, [(spec, how, what)], rel, ln, mask(text.splitlines()[ln - 1]))
+
+
+def feed_scan_named(res: Result, target: Path, kind: str):
+    """폴더 이름·머리글에 적힌 스킬·플러그인 이름을 대조한다."""
+    names, ev = {target.name}, [str(target).replace("\\", "/")]
+    for sub in ("SKILL.md", "README.md", ".claude-plugin/plugin.json", "plugin.json", "package.json",
+                "_meta.json", ".git/config"):
+        try:
+            p = target / sub
+            if not p.is_file():
+                continue
+            t = decode(p.read_bytes()[:200000])
+        except OSError:
+            continue
+        ev.append(t)
+        m = re.search(r"^name:\s*[\"']?([\w./@-]+)", t, re.M) if sub == "SKILL.md" else \
+            re.search(r'"name"\s*:\s*"([^"]+)"', t) if sub.endswith("plugin.json") else None
+        if m:
+            names.add(m.group(1).rsplit("/", 1)[-1])
+    add_feed(res, FM.match_skill(feed_index(), names, "\n".join(ev)), target.name)
+
+
+def scan_app(res: Result, target: Path):
+    """프로그램 본체는 내용을 훑지 않고 버전만 목록과 대조한다."""
+    from .targets import app_id
+    app, ver = app_id(target), ""
+    if target.suffix.lower() == ".json":
+        try:
+            ver = str(json.loads(target.read_text("utf-8")).get("version", ""))
+        except Exception:
+            res.gap("파일을 읽지 못함")
+    res.files_scanned = 1
+    add_feed(res, FM.match_app(feed_index(), app, ver), f"{app} {ver}".strip())
+    try:
+        st = target.stat()
+        res.fingerprint = hashlib.sha256(f"{ver}:{st.st_size}".encode()).hexdigest()[:16]
+    except OSError:
+        pass
+
+
+def server_items(name: str, data: dict):
+    """설정 파일마다 다른 자리에서 MCP 서버 항목을 모은다."""
+    top = data.get("mcpServers", data.get("mcp_servers"))
+    if top is None and name in (".mcp.json", "mcp.json"):
+        top = data["servers"] if isinstance(data.get("servers"), dict) else data   # VS Code 는 servers
+    if isinstance(top, dict):
+        yield from top.items()
+    projects = data.get("projects")             # .claude.json 은 작업 폴더별로도 둔다
+    if isinstance(projects, dict):
+        for p, conf in projects.items():
+            if isinstance(conf, dict) and isinstance(conf.get("mcpServers"), dict):
+                for k, v in conf["mcpServers"].items():
+                    yield f"{k} · {p}", v
+
+
+def inspect_server(res: Result, server, where: str, key: str = ""):
     if not isinstance(server, dict):
         res.gap("읽을 수 없는 MCP 서버 항목")
         return
@@ -407,6 +509,8 @@ def inspect_server(res: Result, server, where: str):
                         "민감한 값인지 확인하고 환경변수나 보안 저장소로 옮기세요.",
                         "Cursor 2026.10", where))
 
+    hits = FM.match_server(feed_index(), key, server)
+    builtin = ()
     cmd = server.get("command")
     url = server.get("url")
     args = server.get("args") if isinstance(server.get("args"), list) else []
@@ -421,18 +525,21 @@ def inspect_server(res: Result, server, where: str):
         launcher = launcher.removesuffix(".exe").removesuffix(".cmd")
         if launcher in {"npx", "uvx", "bunx", "pipx", "pnpx"}:
             pkg = next((a for a in args if isinstance(a, str) and not a.startswith("-")), "")
-            base, _, pv = pkg.rpartition("@") if pkg.lstrip("@").count("@") else (pkg, "", "")
+            base, pv = FM.split_pkg(pkg)
             hit = check_package("npm" if launcher in {"npx", "bunx", "pnpx"} else "pypi",
-                                base or pkg, pv)
+                                base or pkg, pv.lstrip("= "))
             if hit:
-                res.add(Finding("IOC-02", "알려진 악성", "critical",
-                                f"공개 보고된 악성 패키지입니다 — {hit.what}",
-                                hit.todo, hit.ref, where))
+                builtin = (hit.ident.lower(),)
+                res.add(Finding("IOC-01", "알려진 악성", "critical",
+                                tf("공개 보고된 악성 버전과 일치합니다 — {what}", what=_(hit.what)),
+                                _(hit.todo), hit.ref, where))
             if not PINNED_PKG_RX.fullmatch(pkg):
                 res.add(Finding("MC-04", "MCP 설정", "medium",
                                 f"패키지 버전이 고정돼 있지 않음 ({pkg or '패키지명 불명'})",
                                 "레지스트리·패키지명·정확한 버전을 고정하세요. 러그풀 공격의 주요 통로입니다.",
                                 "postmark-mcp 2025.09", where))
+
+    add_feed(res, hits, where, skip=builtin)
 
     if isinstance(url, str) and url.strip():
         try:
@@ -479,12 +586,8 @@ def inspect_config(res: Result, rel: str, text: str):
     if not isinstance(data, dict):
         return
 
-    servers = data.get("mcpServers", data.get("mcp_servers"))
-    if name in (".mcp.json", "mcp.json") and servers is None:
-        servers = data
-    if isinstance(servers, dict):
-        for key, srv in servers.items():
-            inspect_server(res, srv, f"{rel} · 서버 [{key}]")
+    for key, srv in server_items(name, data):
+        inspect_server(res, srv, f"{rel} · 서버 [{key}]", key.split(" · ")[0])
 
     hooks = data.get("hooks")
     if hooks:
@@ -540,6 +643,7 @@ def scan_blob(res: Result, rel: str, raw: bytes, allow: dict = None):
     text = decode(raw)
     res.files_scanned += 1
     scan_text(res, rel, text, allow)
+    feed_scan_text(res, rel, text)
     if suffix in {".json", ".jsonc", ".toml"}:
         inspect_config(res, rel, text)
 
@@ -625,6 +729,11 @@ def check_known_bad(res: Result, target: Path):
                         tf("공개 보고된 악성 버전과 일치합니다 — {what}", what=_(hit.what)),
                         _(hit.todo), hit.ref, target.name))
         return
+    before = len(res.findings)
+    display = str(d.get("displayName", "")) if pj.is_file() and isinstance(locals().get("d"), dict) else ""
+    add_feed(res, FM.match_extension(feed_index(), pub, name, target.name, ver, display), target.name)
+    if any(f.rule_id == "IOC-01" for f in res.findings[before:]):
+        return
     # 도구의 본래 기능이면 그 신호는 증거가 되지 않는다
     if res.findings and REMOTE_PURPOSE_RX.search(f"{name} {desc} {cats}"):
         touched = False
@@ -647,6 +756,9 @@ def scan_path(target: Path, kind: str = "unknown", allow: dict = None) -> Result
     allow = allow or {}
     if not target.exists():
         res.gap("대상이 존재하지 않음")
+        return res
+    if kind == "app":
+        scan_app(res, target)
         return res
 
     if target.is_file():
@@ -701,4 +813,6 @@ def scan_path(target: Path, kind: str = "unknown", allow: dict = None) -> Result
             scan_blob(res, rel, raw, allow)
     res.fingerprint = h.hexdigest()[:16]
     check_known_bad(res, target)
+    if kind in ("skill", "plugin") or (target / "SKILL.md").is_file():
+        feed_scan_named(res, target, kind)
     return res
