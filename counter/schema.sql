@@ -1,4 +1,4 @@
--- 집계만 한다. 누가 무엇을 가졌는지는 담지 않는다.
+-- 집계와, 유저가 직접 고른 제보만 담는다. 누구의 것인지는 담지 않는다.
 -- IP 주소는 어디에도 저장하지 않는다.
 
 -- 내려받기 클릭. 사람을 구분하지 않고 세기만 한다.
@@ -46,3 +46,42 @@ CREATE TABLE IF NOT EXISTS vseen (
   PRIMARY KEY (day, h)
 );
 CREATE INDEX IF NOT EXISTS ix_vseen_day ON vseen(day);
+
+-- 격리하면서 '제보하기' 를 고른 건. 같은 PC 의 같은 내용은 한 줄만 둔다.
+CREATE TABLE IF NOT EXISTS report (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  day     TEXT NOT NULL,
+  at      TEXT NOT NULL,              -- UTC, 분까지
+  h       TEXT NOT NULL,              -- 보낸 PC. 달마다 바뀌는 해시
+  name    TEXT NOT NULL,
+  kind    TEXT NOT NULL DEFAULT '',
+  ver     TEXT NOT NULL DEFAULT '',
+  verdict TEXT NOT NULL,              -- block | check | review
+  score   INTEGER NOT NULL DEFAULT 0,
+  rules   TEXT NOT NULL DEFAULT '',
+  known   TEXT NOT NULL DEFAULT '',   -- 위험 목록과 맞은 이름. 비어 있으면 새로운 것
+  fp      TEXT NOT NULL DEFAULT '',   -- 내용 지문
+  sample  TEXT NOT NULL DEFAULT '',   -- sample.k
+  app     TEXT NOT NULL DEFAULT '',
+  feed    TEXT NOT NULL DEFAULT '',
+  os      TEXT NOT NULL DEFAULT '',
+  cc      TEXT NOT NULL DEFAULT '',
+  UNIQUE (h, name, fp)
+);
+CREATE INDEX IF NOT EXISTS ix_report_day ON report(day);
+
+-- 의심 파일 사본. '사용 금지' 제보에만 있고 90일 뒤 지운다.
+CREATE TABLE IF NOT EXISTS sample (
+  k    TEXT PRIMARY KEY,
+  day  TEXT NOT NULL,
+  body TEXT NOT NULL                  -- [{name, text, cut}]
+);
+CREATE INDEX IF NOT EXISTS ix_sample_day ON sample(day);
+
+-- 한 곳에서 너무 많이 보내는 것을 막는 숫자. 이틀 뒤 지운다.
+CREATE TABLE IF NOT EXISTS rlimit (
+  day TEXT NOT NULL,
+  h   TEXT NOT NULL,
+  n   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, h)
+);

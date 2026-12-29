@@ -19,7 +19,8 @@ The last one is the one that matters. A download that never runs never checks in
 | Threat-data version | User names |
 | Country (2 letters) | File paths |
 | Referring domain | Full referring URL |
-| A counter | Scan results |
+| A counter | Scan results nobody chose to report |
+| Reports a user sent while quarantining | Full paths |
 
 Install identifiers are hashed with a **monthly-rotating salt** before they are
 written, and the original is never stored. The same machine gets a different
@@ -30,7 +31,11 @@ the connecting address and browser string are hashed, only the hash is written,
 and the same person gets a different value tomorrow. Nothing is stored in the
 visitor's browser — no cookie, no localStorage — so no consent banner is needed.
 
-Records older than 400 days delete themselves.
+Records older than 400 days delete themselves. Reported file copies are deleted
+after 90 days, and the per-sender counter after two.
+
+Reports come from an open endpoint, so anyone can send a false one. Read the file
+before adding anything to the threat list.
 
 ## Setup
 
@@ -62,7 +67,7 @@ skillguard --feed-url https://skillguard.hallyu.workers.dev
 ## Updating an existing deployment
 
 `schema.sql` only uses `CREATE TABLE IF NOT EXISTS`, so re-running it is safe
-and adds the two new visit tables without touching what is already there:
+and adds any missing tables (visits, reports) without touching what is already there:
 
 ```sh
 wrangler d1 execute skillguard --remote --file=schema.sql
@@ -87,7 +92,10 @@ CSV from the link next to the day-by-day table.
 | `GET /data/feed.json` | Threat list — not counted (only fetched when it changed) |
 | `POST /hit` | Download click |
 | `POST /v` | Homepage visit |
-| `GET /admin?key=…` | Dashboard |
+| `POST /report` | A report sent from the quarantine window. Capped at 700 KB, 40 per sender and 3,000 in total a day |
+| `GET /admin?key=…` | Dashboard, including reports |
+| `GET /admin/sample?key=…&k=` | Reported file, as plain text only |
+| `GET /admin-reports.csv?key=…&from=&to=` | Reports as CSV |
 | `GET /admin.csv?key=…&from=&to=` | Day-by-day numbers as CSV |
 | `GET /health` | Liveness |
 
