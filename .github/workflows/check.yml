@@ -1,0 +1,22 @@
+# 올릴 때마다 위험 목록을 자동으로 확인한다. 실패하면 GitHub 이 메일로 알린다.
+name: check
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "23 1 * * *"      # 매일 한 번, 실제 서버에 올라가 있는 것을 확인
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # 해시 일치 · 모든 항목이 실제로 잡히는지 · 버전 범위 · 격리와 제보
+      - run: python -m unittest discover tests
+      - name: live site and server
+        if: github.event_name == 'schedule' || github.ref == 'refs/heads/main'
+        run: python tools/check_site.py --wait ${{ github.event_name == 'push' && '900' || '0' }}
