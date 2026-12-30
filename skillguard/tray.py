@@ -348,7 +348,7 @@ class TrayApp:
         self._seen.add(key)
         self._sent.append(now)
         self.alerting = True
-        self.ui.notify(f"SkillGuard — {_(res.verdict)}",
+        self.ui.notify(f"SkillGuard — {_('위험 요소 있음') if res.verdict == '확인 후 사용' else _(res.verdict)}",
                        f"{res.target.name}\n{why[:120]}")
 
     # ── 위험 정보 갱신 ──────────────────────────────────────

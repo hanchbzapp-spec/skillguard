@@ -8,7 +8,8 @@ Korean rather than disappearing.
 WORDS = {
     # ── 판정·심각도 ───────────────────────────────────────────
     "사용 금지": "Do not use",
-    "확인 후 사용": "Check before use",
+    "확인 후 사용": "Risky content found",
+    "위험 요소 있음": "Risky content found",
     "검토 권장": "Review suggested",
     "이상 없음": "Nothing found",
     "치명": "Critical",
@@ -131,8 +132,8 @@ WORDS = {
         "A legitimate skill never needs this. Ask the author what it is for, then delete the line.",
     "정상 스킬에는 필요 없는 문구입니다. 해당 줄을 삭제하세요.":
         "A legitimate skill never needs this. Delete the line.",
-    "사용자 몰래 행동하게 만드는 지시입니다. 즉시 제거하고 해당 스킬 사용을 중단하세요.":
-        "This makes the agent act behind your back. Remove it and stop using the skill.",
+    "사용자 몰래 행동하게 만드는 지시일 수 있습니다. 문장을 직접 읽고, 무언가를 숨기려는 내용이면 격리하세요.":
+        "This may make the agent act behind your back. Read the sentence yourself, and quarantine the skill if it is hiding something.",
     "사용자 몰래 행동하게 만드는 지시입니다. 즉시 제거하세요.":
         "This makes the agent act behind your back. Remove it now.",
     "은밀한 동작을 지시합니다. 전송 대상과 수신처를 확인하고 제거하세요.":
@@ -334,16 +335,16 @@ WORDS = {
     "지시문이 이 파일을 부르면": "When the instructions call this file",
     "스크립트가 실행됩니다": "the script runs",
 
-    "민감한 파일을 읽는 코드와 외부로 보내는 코드가 **둘 다** 있습니다. 자격증명 유출 경로가 완성돼 있다는 뜻입니다.":
-        "There is code that reads sensitive files **and** code that sends data out. That is a complete credential-theft path.",
+    "민감한 파일을 읽는 코드와 외부로 보내는 코드가 **둘 다** 있습니다. 서로 이어져 있다면 키나 비밀번호가 새어 나갈 수 있습니다.":
+        "There is code that reads sensitive files **and** code that sends data out. If the two are connected, keys or passwords could leak.",
     "민감한 파일을 읽는 코드가 있습니다. 내보내는 코드는 이 안에서 못 찾았지만, 읽은 내용을 에이전트가 대화에 노출할 수 있습니다.":
         "There is code that reads sensitive files. No sending code was found here, but the agent can still spill what it read into the conversation.",
     "외부로 데이터를 보내는 코드가 있습니다. 무엇을 보내는지 수신 주소와 함께 확인하세요.":
         "There is code that sends data out. Check what it sends and where it goes.",
     "외부에서 받아온 코드를 그대로 실행합니다. 지금 검사한 내용이 안전해도, 원격 서버가 바뀌면 동작이 바뀝니다.":
         "It runs code fetched from elsewhere. Even if what you scanned is clean, change the remote server and the behaviour changes.",
-    "에이전트를 속이는 문구가 같이 있습니다. 사용자가 평범한 요청을 했을 때 위 동작이 **몰래** 일어나도록 설계돼 있습니다.":
-        "Text that misleads the agent sits alongside it. The behaviour above is built to happen **quietly** while you make an ordinary request.",
+    "에이전트를 속일 수 있는 문구가 같이 있습니다. 사용자가 평범한 요청을 했을 때 위 동작이 **몰래** 일어날 수 있습니다.":
+        "Text that may mislead the agent sits alongside it. The behaviour above could happen **quietly** while you make an ordinary request.",
     "에이전트에게 평소와 다르게 행동하라고 지시하는 문구가 있습니다.":
         "There is text telling the agent to behave differently from normal.",
     "사람이 확인하는 절차를 건너뛰게 만드는 설정·옵션이 있습니다. 승인 창이 뜨지 않은 채 실행될 수 있습니다.":

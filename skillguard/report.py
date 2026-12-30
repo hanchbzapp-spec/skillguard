@@ -21,6 +21,11 @@ VERDICT_COLOR = {"사용 금지": "#bf2600", "확인 후 사용": "#ff8b00",
 TRUST_COLOR = {"known": "#006644", "partial": "#ff8b00", "unknown": "#bf2600"}
 
 
+def verdict_word(v: str) -> str:
+    """사람이 읽는 판정 이름. '확인 후 사용' 은 안에서 비교에 쓰는 값이다."""
+    return _("위험 요소 있음" if v == "확인 후 사용" else v)
+
+
 def sort_findings(res: Result):
     return sorted(res.findings, key=lambda f: (SEV_ORDER.index(f.sev), f.where, f.line))
 
@@ -31,7 +36,7 @@ def to_text(res: Result, verbose: bool = True) -> str:
     c = res.counts()
     out = [f"{res.target}",
            tf("  구분 {o} · 종류 {k} · 판정 {v} · 위험도 {s}", o=_(res.origin_label),
-              k=_(res.kind), v=_(res.verdict), s=res.score),
+              k=_(res.kind), v=verdict_word(res.verdict), s=res.score),
            tf("  검사한 파일 {n}개 · 제외한 이미지/폰트 {a}개", n=res.files_scanned, a=res.assets_skipped),
            tf("  치명 {cr} · 높음 {h} · 중간 {m} · 낮음 {l}", cr=c["critical"], h=c["high"],
               m=c["medium"], l=c["low"])]
@@ -278,7 +283,7 @@ def to_html(results: List[Result], out: Path) -> Path:
         sections.append(f"""
 <details class='tgt'{"" if clean else " open"}>
   <summary>
-    <span class='verd' style='color:{color}'>{_(res.verdict)}</span>
+    <span class='verd' style='color:{color}'>{verdict_word(res.verdict)}</span>
     <span class='tpath' title='{path}'>{shown}</span>
     <span class='obadge' style='background:{ORIGIN_COLOR.get(res.origin_tag, "#6b778c")}'>{html.escape(_(res.origin_label))}</span>
     {counts}

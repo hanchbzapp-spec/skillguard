@@ -5,7 +5,7 @@
 자동으로 보내는 길도 없다. 화면에 보여준 내용과 나가는 내용은 같은 객체다.
 
   탐지 기록   이름·종류·버전·판정·걸린 규칙·내용 지문
-  의심 파일   '사용 금지' 일 때만. 규칙에 걸린 텍스트 파일만 고르고,
+  의심 파일   '사용 금지' 이거나 내용에서 치명 등급이 걸렸을 때만. 규칙에 걸린 텍스트 파일만 고르고,
              키·토큰·사용자 이름은 가린다. 사람이 빼고 보낼 수 있다.
 
 전체 경로와 걸리지 않은 파일은 담지 않는다.
@@ -131,7 +131,7 @@ def build(res, conf: dict) -> dict:
             "rules_weak": sorted({f.rule_id for f in res.weak})[:30],
             "known": [k[:80] for k in known[:10]],
         },
-        "files": _files(res) if res.verdict == "사용 금지" else [],
+        "files": _files(res) if res.verdict == "사용 금지" or res.critical_content else [],
     }
 
 

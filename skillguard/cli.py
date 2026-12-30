@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import __version__, store, targets
 from .engine import scan_path
-from .report import to_html, to_text
+from .report import to_html, to_text, verdict_word
 
 
 def _results_json(results):
@@ -403,7 +403,7 @@ def main(argv=None) -> int:
     for r in results:
         counts[r.verdict] = counts.get(r.verdict, 0) + 1
     print("─" * 60)
-    print(f"대상 {len(results)}개 · " + " · ".join(f"{k} {v}" for k, v in counts.items() if v))
+    print(f"대상 {len(results)}개 · " + " · ".join(f"{verdict_word(k)} {v}" for k, v in counts.items() if v))
 
     changes = store.diff(results)
     if changes:
@@ -478,7 +478,7 @@ def _watch() -> int:
         print(f"[{time.strftime('%H:%M:%S')}] {mark} {msg}", flush=True)
 
     def on_alert(res, why):
-        print(f"    판정 {res.verdict} · 위험도 {res.score}", flush=True)
+        print(f"    판정 {verdict_word(res.verdict)} · 위험도 {res.score}", flush=True)
         for f in res.findings[:5]:
             print(f"    - [{f.sev}] {f.msg} ({f.where}:{f.line})", flush=True)
 

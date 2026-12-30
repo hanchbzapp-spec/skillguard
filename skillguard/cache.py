@@ -116,7 +116,7 @@ def summarize(res) -> dict:
     탐지 상세까지 넣으면 캐시가 수십 MB 가 된다. 상세를 열면
     그때 그 항목만 다시 읽는다 — 어차피 한 개라 순식간이다."""
     c = res.counts()
-    return {"verdict": res.verdict, "score": res.score,
+    return {"verdict": res.verdict, "alarm": res.alarm, "score": res.score,
             "crit": c["critical"], "high": c["high"],
             "strong": len(res.strong), "weak": len(res.weak),
             "kind": res.kind, "tag": res.origin_tag,

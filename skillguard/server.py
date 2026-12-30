@@ -85,7 +85,7 @@ def _row(res, idx):
         "path": str(res.target),
         "kind": _(res.kind),
         "group": targets.group_of(res.kind),
-        "verdict": res.verdict,
+        "verdict": res.verdict, "alarm": res.alarm,
         "origin": _(res.origin_label),
         "tag": res.origin_tag,
         "who": who,
@@ -100,7 +100,7 @@ def _cached_row(path, kind, hit, idx):
     return {
         "i": -1 - idx, "name": path.name or str(path), "path": str(path),
         "kind": _(hit.get("kind", kind)), "group": targets.group_of(kind),
-        "verdict": hit.get("verdict", "이상 없음"),
+        "verdict": hit.get("verdict", "이상 없음"), "alarm": bool(hit.get("alarm")),
         "origin": _(hit.get("origin", "")), "tag": hit.get("tag", "user"),
         "who": "", "crit": hit.get("crit", 0), "high": hit.get("high", 0),
         "score": hit.get("score", 0), "strong": hit.get("strong", 0),
@@ -537,7 +537,7 @@ class Handler(BaseHTTPRequestHandler):
 def _detail(res):
     from .explain import build as build_story
     out = {"name": res.target.name, "path": str(res.target),
-           "verdict": res.verdict, "score": res.score,
+           "verdict": res.verdict, "alarm": res.alarm, "score": res.score,
            "movable": store.movable(res.target),
            "confirmed": any(f.rule_id == "IOC-01" for f in res.findings),
            "origins": [], "entries": [], "chain": [], "findings": [],

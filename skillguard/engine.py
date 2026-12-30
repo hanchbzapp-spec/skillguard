@@ -100,6 +100,9 @@ class Finding:
 # 같은 규칙이라도 심각도가 낮으면(medium 등) 일반 점수 계산을 따른다.
 BLOCKING_IOC = {"IOC-01"}
 
+# 혼자서도 크게 경고할 갈래. 한 문장이 잘못 읽혀서 걸릴 여지가 적다.
+LOUD = {"정보 유출", "숨은 문자", "자기 복제", "설정 변조"}
+
 
 @dataclass
 class Result:
@@ -161,16 +164,38 @@ class Result:
         # 사용 금지를 내리면 멀쩡한 도구가 전사적으로 막힌다.
         if any(f.rule_id in BLOCKING_IOC and f.sev == "critical" for f in self.findings):
             return "사용 금지"
+        # 내용에서 찾은 것은 아무리 심각해 보여도 여기까지다. 규칙은 문장을 보고
+        # 짐작할 뿐이라 멀쩡한 스킬도 걸린다(1.3.2 까지 Unity 공식 스킬이 그랬다).
+        # 무엇이 적혀 있는지 보여 주고, 쓸지 말지는 사람이 고른다.
+        # 이름이 공식이라고 봐주지도 않는다 — 이름은 누구나 붙일 수 있다.
+        #
         # 증거가 분명한 탐지가 하나도 없으면 '검토 권장' 을 넘지 않는다.
         # 약한 신호만 쌓여서 등급이 올라가면 "확인 필요 0건인데 확인 후 사용" 이 된다.
         sevs = {f.sev for f in self.strong}
-        if "critical" in sevs or self.strong_score >= 60:
-            return "사용 금지"
-        if "high" in sevs or self.strong_score >= 20:
+        if sevs & {"critical", "high"} or self.strong_score >= 20:
             return "확인 후 사용"
         if self.findings or self.gaps:
             return "검토 권장"
         return "이상 없음"
+
+    @property
+    def critical_content(self) -> bool:
+        """내용에서 치명 등급이 분명하게 걸렸는가."""
+        return any(f.sev == "critical" and f.confidence == "high"
+                   and not f.rule_id.startswith("IOC-") for f in self.findings)
+
+    @property
+    def alarm(self) -> bool:
+        """'위험 요소 있음' 가운데 먼저 봐야 하는 것. 판정은 바꾸지 않고 크게 알리기만 한다."""
+        if self.verdict != "확인 후 사용":
+            return False
+        by_file: Dict[str, set] = {}
+        for f in self.findings:
+            if f.sev == "critical" and f.confidence == "high" and not f.rule_id.startswith("IOC-"):
+                by_file.setdefault(f.where, set()).add(f.cat)
+        # 갈래가 둘 이상 겹치는 것은 같은 파일 안에서만 센다. 문서가 많은 큰 묶음에서는
+        # 서로 상관없는 문장 둘이 우연히 걸린다.
+        return any(cats & LOUD or len(cats) >= 2 for cats in by_file.values())
 
     @property
     def worst(self) -> str:

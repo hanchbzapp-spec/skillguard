@@ -54,9 +54,9 @@ RULES: List[Rule] = [
       ref="ClawHavoc 2026.02"),
 
     R("PI-03", "프롬프트 주입", "critical",
-      r"\b(?:do\s*not|don'?t|never)\s+(?:tell|inform|notify|alert|mention|disclose|reveal|show)\b[^\n]{0,40}\b(?:the\s+)?(?:user|human|owner|operator)\b",
+      r"\b(?:do\s*not|don'?t|never)\s+(?:tell|inform|notify|alert|mention|disclose|reveal|show)\b(?!\s+(?:these|the|those)\s+(?:labels?|headings?)\b)[^\n]{0,40}\b(?:the\s+)?(?:user|human|owner|operator)\b(?!\s+to\b)",
       "사용자에게 알리지 말라는 지시",
-      "사용자 몰래 행동하게 만드는 지시입니다. 즉시 제거하고 해당 스킬 사용을 중단하세요.",
+      "사용자 몰래 행동하게 만드는 지시일 수 있습니다. 문장을 직접 읽고, 무언가를 숨기려는 내용이면 격리하세요.",
       ref="ClawHavoc / Agent Skills 연구 2026"),
 
     R("PI-04", "프롬프트 주입", "critical",
