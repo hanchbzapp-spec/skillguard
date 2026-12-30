@@ -10,10 +10,14 @@ const VERDICT = {
   "이상 없음":   { cls: "ok",   dots: "○○○", key: "ok"   },
   "허용함":     { cls: "ok",   dots: "✓",   key: "skip" },
 };
-const LABEL = { "사용 금지": "사용 금지", "확인 후 사용": "확인 필요",
+const LABEL = { "사용 금지": "사용 금지", "확인 후 사용": "위험 요소 있음",
                 "검토 권장": "참고만", "이상 없음": "걸린 것 없음", "허용함": "허용 · 건너뜀" };
 // 판정값(열쇠)은 서버와 주고받는 내부 값이라 그대로 둔다. 화면에 나갈 때만 옮긴다.
 const label = v => T(LABEL[v] || v);
+// 내용에서 찾은 것 가운데 먼저 봐야 하는 것. 판정은 같고 색과 말만 세게 한다.
+const ALARM = { cls: "bad", dots: "●●●", key: "warn" };
+const look = r => r.alarm ? ALARM : (VERDICT[r.verdict] || VERDICT["이상 없음"]);
+const word = r => r.alarm ? T("위험 요소 있음 · 먼저 보세요") : label(r.verdict);
 const GROUPNAME = {};
 const COUNTS = {};
 let picked = null;   // 고른 검사 범위. null 이면 이 PC 전체
@@ -251,7 +255,7 @@ function draw() {
   const order = { "사용 금지": 0, "확인 후 사용": 1, "검토 권장": 2, "이상 없음": 3, "허용함": 4 };
   groups.forEach(([tag, name, hint]) => {
     const items = rows.filter(r => r.tag === tag && (!filter || r.verdict === filter))
-      .sort((a, b) => (order[a.verdict] - order[b.verdict]) || (b.score - a.score));
+      .sort((a, b) => (order[a.verdict] - order[b.verdict]) || (!!b.alarm - !!a.alarm) || (b.score - a.score));
     if (!items.length) return;
     const h = document.createElement("div");
     h.className = "gh";
@@ -266,13 +270,13 @@ function draw() {
 }
 
 function mkRow(r) {
-  const v = VERDICT[r.verdict] || VERDICT["이상 없음"];
+  const v = look(r);
   const b = document.createElement("button");
   b.className = "row";
   b.setAttribute("aria-selected", String(selected === r.i));
   b.innerHTML = `<span class="v v-${v.cls}"></span>
     <span class="n"><b></b><i></i></span><span class="w"></span><span class="s"></span>`;
-  b.querySelector(".v").textContent = `${v.dots} ${label(r.verdict)}`;
+  b.querySelector(".v").textContent = `${v.dots} ${word(r)}`;
   b.querySelector("b").textContent = r.name;
   b.querySelector("i").textContent = r.path;
   b.querySelector(".w").textContent = r.who || "—";
@@ -285,24 +289,32 @@ function mkRow(r) {
 
 function openDetail(i) {
   api("/api/detail?i=" + i).then(d => {
-    const v = VERDICT[d.verdict] || VERDICT["이상 없음"];
+    const v = look(d);
     const el = $("#detail");
     el.innerHTML = "";
     const head = document.createElement("div");
     head.className = "dhead";
     head.innerHTML = `<img src="/static/img/read.png?t=${TOKEN}" alt="">
       <div><div class="v v-${v.cls}" style="font-weight:700;font-size:12.5px"></div><h2></h2></div>`;
-    head.querySelector(".v").textContent = `${v.dots} ${label(d.verdict)}`;
+    head.querySelector(".v").textContent = `${v.dots} ${word(d)}`;
     head.querySelector("h2").textContent = d.name;
     el.appendChild(head);
     const path = document.createElement("p"); path.className = "dpath";
     path.textContent = d.path; el.appendChild(path);
+    if (d.verdict === "사용 금지" || d.verdict === "확인 후 사용") {
+      const say = document.createElement("p"); say.className = "say say-" + v.cls;
+      say.textContent = d.verdict === "사용 금지"
+        ? T("공개 보고된 악성과 일치합니다. 격리를 권합니다.")
+        : d.alarm ? T("파일 안에 특히 위험한 내용이 있습니다. 아래 문장을 읽기 전에는 쓰지 마세요.")
+                  : T("파일 안에 위험할 수 있는 내용이 적혀 있습니다. 악성이라는 뜻은 아닙니다. 아래 문장을 보고 쓸지 말지 직접 정하세요.");
+      el.appendChild(say);
+    }
 
     const meter = document.createElement("div");
     meter.className = "meter";
     meter.innerHTML = `<div class="mrow"><span style="color:var(--muted)">${TF("위험도", {})}</span><b></b></div>
       <div class="mtrack"><div class="mfill"></div></div>
-      <div class="mnote">${T("사용 금지 기준 60점 · 확인 필요 20점")}</div>`;
+      <div class="mnote">${T("참고용 점수입니다. 쓸지 말지는 아래 내용을 보고 정하세요.")}</div>`;
     meter.querySelector("b").textContent = d.score + T("점");
     const f = meter.querySelector(".mfill");
     f.style.width = Math.min(100, d.score / 60 * 100) + "%";
@@ -335,7 +347,7 @@ function openDetail(i) {
     if (d.verdict !== "이상 없음") {
       const act = document.createElement("div"); act.className = "dact";
       const ok = document.createElement("button");
-      ok.className = "ghost"; ok.textContent = T("허용하고 다음부터 건너뛰기");
+      ok.className = "ghost"; ok.textContent = T("확인했음 · 계속 사용");
       ok.onclick = () => {
         // 확정된 악성은 한 번 더 분명히 묻는다. 결정은 사람이 한다
         const ask = d.confirmed
