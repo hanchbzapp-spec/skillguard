@@ -8,11 +8,11 @@ produce the same bytes, and therefore the same SHA-256.
 
 Windows:
 
-    certutil -hashfile SkillGuard-Portable-1.3.2.zip SHA256
+    certutil -hashfile SkillGuard-Portable-1.3.3.zip SHA256
 
 macOS / Linux:
 
-    shasum -a 256 SkillGuard-Portable-1.3.2.zip
+    shasum -a 256 SkillGuard-Portable-1.3.3.zip
 
 Compare it with the value published on the release page. If it differs,
 the file is not the one that was published. Do not run it.

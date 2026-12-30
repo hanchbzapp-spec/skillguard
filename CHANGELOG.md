@@ -7,6 +7,23 @@ MINOR when a feature is added. PATCH for fixes to what is already there.
 The threat list has its own version (`YYYY.MM.DD.n`) and refreshes on its own.
 It is not listed here.
 
+## 1.3.3 — 2026-12-30
+
+### Changed
+- **Do not use** is now only for items that match the list of confirmed malicious
+  names and versions. Risky content found inside a file is shown as **Risky
+  content found**, with the exact line, and you choose: keep using it or
+  quarantine it. Before, one suspicious sentence was enough for "Do not use", and
+  official skills from Unity were marked that way.
+- Content that sends data out, hides characters, copies itself or rewrites AI
+  settings is shown in red and listed first.
+- `--quarantine` and automatic quarantine only move confirmed malicious items.
+  With the command line, risky content now ends with exit code 1 instead of 3.
+
+### Fixed
+- "Never tell the user to ..." and "never show these labels to the user" were
+  read as orders to hide something. They are not any more.
+
 ## 1.3.2 — 2026-12-29
 
 ### Added
