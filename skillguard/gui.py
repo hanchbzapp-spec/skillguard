@@ -584,7 +584,7 @@ class App(tk.Tk):
             return
         risky = [r for r in self.results if r.verdict == "사용 금지"]
         if risky and not messagebox.askyesno(
-                "확인", f"'사용 금지' 판정 {len(risky)}건이 포함돼 있습니다.\n그래도 현재 상태를 승인할까요?"):
+                "확인", f"공개 보고된 악성 {len(risky)}건이 포함돼 있습니다.\n그래도 현재 상태를 승인할까요?"):
             return
         n = store.approve(self.results)
         self._log(f"현재 상태 {n}건을 기준선으로 승인")

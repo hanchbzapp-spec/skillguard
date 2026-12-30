@@ -12,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 
-APP_VERSION = "1.3.2"          # 프로그램 새 버전을 올릴 때 여기만 고친다
+APP_VERSION = "1.3.3"          # 프로그램 새 버전을 올릴 때 여기만 고친다
 
 # 받기 주소. GitHub Releases 의 'latest' 는 새 릴리스를 올리면 자동으로 따라간다.
 # 홈페이지의 받기 버튼과 클라이언트 안내가 이 값을 쓴다.

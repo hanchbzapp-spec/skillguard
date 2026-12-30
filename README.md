@@ -65,7 +65,7 @@ item, the window offers **Report it to SkillGuard**. It is off by default, cover
 only that item, and shows exactly what is sent before anything leaves:
 
 - the scan record: name, type, version, verdict, matched rules, content hash
-- for **Do not use** results, a copy of the text files that triggered it, with
+- for **Do not use** results and critical findings, a copy of the text files that triggered it, with
   keys, tokens and user names hidden automatically. You can leave these out.
 
 Automatic hiding can miss something, so check the preview. Full paths and files
@@ -80,6 +80,11 @@ added to the threat list. With `"telemetry": false` the option is not shown.
 | Critical / High | Confirmed malicious | **Do not use** |
 | Medium | Confirmed, limited impact | Check before using |
 | **Watch** | Reported but unconfirmed | Flagged, **never blocked** |
+
+These grades are for the published threat list. What the scanner finds by reading
+a file, such as an instruction to hide something from you, is a clue and not
+proof. It is shown as **Risky content found** with the exact line, and you decide:
+keep using it, or quarantine it. A name is never a reason to trust a file.
 
 Unconfirmed issues never block a tool. A false positive that blocks a legitimate
 package across a team is worse than a late warning.
